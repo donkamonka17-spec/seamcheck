@@ -51,3 +51,10 @@ Limits: one seed, vertical stripes only, 12 small synthetic images. Not a rate.
 - It compares only two edges; it cannot see an odd-looking repeating pattern (README).
 - The study contained no gross seams (ramp, cut crop); the default check caught those only in the tool's own tests (STUDY).
 - The 2.0 ratio is a judgement, not a measure of what a person sees (README).
+
+## Study numbers: --lenient and --fix
+
+These are the full numbers behind the short `--lenient` and `--fix` bullets in the README.
+
+- `--lenient`, from one small study on synthetic images and 36 real tiles: it no longer flagged 9 of 9 tileable stripe images, the one flagged texture among 12 high-frequency ones, or the one flagged tile among the 36 real ones (wrad-02, a false alarm by our reading). But on one set of 24 images (12 with seams) it missed 2 of the 8 seams the default caught, both a one-pixel shift of the image. Small sample, one study, not a rate.
+- `--fix`: the result's edges come from two neighbouring columns (rows) inside the original, and the original counts fully at the very middle and not at all at the edges. In one unseeded measurement, 24 of 144 random crops (12 gallery images, 12 crops each, sides 3 to 256 px) still failed the check after `--fix`; five seeded reruns of the same protocol gave 17 to 25 of 144.

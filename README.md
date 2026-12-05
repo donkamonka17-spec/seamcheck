@@ -1,14 +1,19 @@
 # seamcheck
 
-A small command-line check for one question: does this image tile without a visible seam?
+Checks whether an image tiles without a visible seam: it compares the wrap-around edges with ordinary neighbouring pixels. One file, `seamcheck.py`; needs Python 3 and Pillow.
 
-Repeat the image on a grid. Its left and right edges become neighbours, and so do its top and bottom edges. `seamcheck` compares how much those wrap-around neighbours differ with how much ordinary neighbouring pixels inside the image differ. One file, `seamcheck.py`, needs Python 3 and Pillow (`python3 -m pip install Pillow`).
+    python3 -m pip install Pillow
+    python3 seamcheck.py fixtures/bad.png --annotate annotated.png
+
+![left: fixtures/bad.png, a tile with a seam; right: the output of seamcheck.py --annotate on it, with a red line over each join](docs/before-after.png)
+
+The picture above is `fixtures/bad.png` (left) and that `annotated.png` (right); rebuild it with `python3 tools/make_readme_picture.py`. Exit code 0 tiles, 1 does not tile, 2 cannot run.
 
 ## Use
 
     python3 seamcheck.py tile.png
 
-It prints one line per direction and a verdict, for example:
+How it works: repeat the image on a grid. Its left and right edges become neighbours, and so do its top and bottom edges. `seamcheck` compares how much those wrap-around neighbours differ with how much ordinary neighbouring pixels inside the image differ. It prints one line per direction and a verdict, for example:
 
     left/right: seam mean 84.67 max 254, interior mean 0.67, limit 2.00 -> SEAM
     top/bottom: seam mean 84.67 max 254, interior mean 0.67, limit 2.00 -> SEAM
@@ -22,8 +27,8 @@ Options:
 
 - `--ratio R` the seam may differ at most R times more than interior neighbours (default 2.0). The seam passes if its mean difference is at or below max(R x interior mean, 2.0), so on very smooth images a seam of up to 2 (of 255) passes whatever R is.
 - `--exact` instead require the first and last column, and the first and last row, to be identical. This is the convention of images made by [loomwork](https://github.com/donkamonka17-spec/loomwork); other tiles can pass the default test and fail this one.
-- `--lenient` compare the seam with the mean of the interior differences that are not zero, instead of the mean of all of them. Use it when a regular stripe or fine repeating pattern is flagged although it tiles (see `docs/reading-a-report.md`). It only ever removes failures; it never adds one. Trade-off, from one small study on synthetic images and 36 real tiles: `--lenient` no longer flagged 9 of 9 tileable stripe images, the one flagged texture among 12 high-frequency ones, or the one flagged tile among the 36 real ones (wrad-02, a false alarm by our reading), but on one set of 24 images (12 with seams) it missed 2 of the 8 seams the default caught, both a one-pixel shift of the image. Small sample, one study, not a rate. Not allowed together with `--exact` (exit 2); works with `--ratio`, `--fix`, `--preview` and, via `args`, in the folder tool and the GitHub Action. Without the flag nothing changes.
-- `--fix FILE` also write a tileable-ish version of the image to FILE (PNG, RGB, same size; transparency is dropped). The image is cross-faded with its own half-shifted copy: the original counts fully at the very middle and not at all at the edges. The result's edges come from two neighbouring columns (rows) inside the original, so its seam is as smooth as one step of the image itself. That is usually enough to pass the default check, but not always: in one unseeded measurement, 24 of 144 random crops (12 gallery images, 12 crops each, sides 3 to 256 px) still failed the check after `--fix`; five seeded reruns of the same protocol gave 17 to 25 of 144, so run `seamcheck` on the output. A wide band near the edges is a blend of two places, which shows as ghosting and lost detail. It is a quick repair, not a good one. The verdict printed and the exit code describe the input image. FILE must not be the input file or the `--preview` file (exit 2).
+- `--lenient` compare the seam with the mean of the interior differences that are not zero, instead of the mean of all of them. Use it when a regular stripe or fine repeating pattern is flagged although it tiles. It only ever removes failures; it never adds one, but it can miss real seams (a one-pixel shift): study numbers in [docs/reading-a-report.md](docs/reading-a-report.md#study-numbers-lenient-and-fix). Not allowed together with `--exact` (exit 2); works with `--ratio`, `--fix`, `--preview` and, via `args`, in the folder tool and the GitHub Action. Without the flag nothing changes.
+- `--fix FILE` also write a tileable-ish version of the image to FILE (PNG, RGB, same size; transparency is dropped): the image is cross-faded with its own half-shifted copy, so its seam is as smooth as one step of the image itself. That is usually enough to pass the default check, but not always, so run `seamcheck` on the output; a wide band near the edges shows as ghosting and lost detail. A quick repair, not a good one; failure counts in [docs/reading-a-report.md](docs/reading-a-report.md#study-numbers-lenient-and-fix). The verdict printed and the exit code describe the input image. FILE must not be the input file or the `--preview` file (exit 2).
 - `--preview FILE` write the image shifted by half its size, wrapping round, as a PNG. A seam shows up as a visible line through the middle.
 - `--annotate OUT.png` write the image tiled 2x2 as a PNG, with a red line over the two pixel lines either side of each join whose axis the check reports as a seam, and below and to the right a strip per axis whose bar lengths show the step between each line and the next (relative to the largest step on that axis; the seam's own bar is red). With `--exact` the positions where the two wrap-around edge pixels differ are marked in blue. It shows where, not whether: the verdict printed and the exit code are unchanged, and without the flag nothing changes. OUT.png must not be the input file, `--fix` or `--preview` file (exit 2). The folder tool and the GitHub Action take it differently, see below.
 
