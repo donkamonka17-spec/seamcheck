@@ -60,6 +60,16 @@ The hook checks each staged PNG and fails the commit if any has a seam (exit 1) 
 
 How-to: [Check whether a texture tiles seamlessly](docs/check-texture-tiles.md).
 
+## Exit codes
+
+| Tool | 0 | 1 | 2 |
+| --- | --- | --- | --- |
+| `seamcheck.py FILE` | tiles: `TILES` | seam: `DOES NOT TILE` | cannot run: `seamcheck: cannot read broken.png: cannot identify image file ...` |
+| `tools/check_folder.py FOLDER` | no seam, all checked: `1 checked, 0 with a seam, 0 could not be checked` | at least one seam: `2 checked, 1 with a seam, 0 could not be checked` | no seam but something could not be checked: `1 checked, 0 with a seam, 1 could not be checked` |
+| pre-commit hook | every file tiles | any file has a seam (`DOES NOT TILE`) | no seam, but a file could not be read (`seamcheck: cannot read ...`) |
+
+A seam takes priority over an unreadable file (1 before 2) in the folder tool and the hook.
+
 ## What it does not tell you
 
 In a small check of 36 textures that their publishers call seamless, the default test passed 35, missed a seam that both reviewers saw clearly in a busy texture, and failed one texture that looked fine: see [docs/in-the-wild.md](docs/in-the-wild.md). Treat a pass as a quick filter and look at `--preview`. A one-page [guide to reading the output](docs/reading-a-report.md) (based on that small study, two reviewers) shows how.
