@@ -4,7 +4,7 @@
 
 ## Install
 
-You need Python 3 and Pillow. Then copy `seamcheck.py` from this repository.
+You need Python 3 and Pillow. Then copy `seamcheck.py` from this repository (enough for one file). For a whole folder, use a full copy of the repository, since `tools/check_folder.py` imports `seamcheck.py` from the folder above it.
 
     python3 -m pip install Pillow
 
@@ -34,7 +34,7 @@ Seamed example (`fixtures/bad.png`):
 
     python3 tools/check_folder.py textures
 
-It searches the folder recursively and prints one line per PNG, then a summary such as `2 checked, 1 with a seam, 0 could not be checked`. It exits `0` (all tile), `1` (a seam) or `2` (nothing has a seam but something could not be checked).
+It searches the folder recursively and prints one line per PNG (plus, for each seam, a `::error` line meant for GitHub), then a summary such as `2 checked, 1 with a seam, 0 could not be checked`. It exits `0` (all tile), `1` (a seam) or `2` (nothing has a seam but something could not be checked).
 
 ## Before each commit
 
