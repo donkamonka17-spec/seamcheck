@@ -302,5 +302,22 @@ class Annotate(unittest.TestCase):
     def test_unwritable_output_is_exit_2(self):
         self.assertEqual(run(self.fx("good.png"), "--annotate", os.path.join(ROOT, "no_such_dir", "o.png"))[0], 2)
 
+    def test_exact_annotate_no_deprecation_warning(self):
+        import warnings
+        out = os.path.join(tempfile.mkdtemp(), "o.png")
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", DeprecationWarning)
+            self.assertEqual(run(self.fx("bad.png"), "--exact", "--annotate", out)[0], 1)
+    def test_annotate_out_of_memory_is_exit_2(self):
+        orig = seamcheck.annotated
+        def boom(*a, **k):
+            raise MemoryError()
+        seamcheck.annotated = boom
+        try:
+            out = os.path.join(tempfile.mkdtemp(), "o.png")
+            self.assertEqual(run(self.fx("good.png"), "--annotate", out)[0], 2)
+        finally:
+            seamcheck.annotated = orig
+
 if __name__ == "__main__":
     unittest.main()

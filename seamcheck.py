@@ -128,6 +128,13 @@ def step_profile(im, axis):
     return out
 
 
+def _pixels(im):
+    """Pixel tuples; avoids Image.getdata, deprecated in newer Pillow."""
+    w, h = im.size
+    px = im.load()
+    return [px[x, y] for y in range(h) for x in range(w)]
+
+
 def differing_positions(im, axis):
     """Positions along the seam where the wrap-edge pixel pair differs."""
     w, h = im.size
@@ -135,7 +142,7 @@ def differing_positions(im, axis):
         a, b = im.crop((w - 1, 0, w, h)), im.crop((0, 0, 1, h))
     else:
         a, b = im.crop((0, h - 1, w, h)), im.crop((0, 0, w, 1))
-    return [i for i, (p, q) in enumerate(zip(a.getdata(), b.getdata())) if p != q]
+    return [i for i, (p, q) in enumerate(zip(_pixels(a), _pixels(b))) if p != q]
 
 
 def annotated(im, seam_axes, exact):
@@ -272,8 +279,8 @@ def main(argv=None):
     if a.annotate is not None:
         try:
             annotated(im, bad_axes, a.exact).save(a.annotate, format="PNG")
-        except OSError as e:
-            print("seamcheck: cannot write %s: %s" % (a.annotate, e), file=sys.stderr)
+        except (OSError, MemoryError) as e:
+            print("seamcheck: cannot write %s: %s" % (a.annotate, e or 'out of memory'), file=sys.stderr)
             return 2
     print("TILES" if ok else "DOES NOT TILE")
     return 0 if ok else 1
