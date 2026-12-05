@@ -5,9 +5,9 @@ Checks whether an image tiles without a visible seam: it compares the wrap-aroun
     python3 -m pip install Pillow
     python3 seamcheck.py fixtures/bad.png --annotate annotated.png
 
-![left: fixtures/bad.png, a tile with a seam; right: the output of seamcheck.py --annotate on it, with a red line over each join](docs/before-after.png)
+![left, labelled before: fixtures/bad.png placed 2x2, where the colours jump abruptly along the middle cross; right, labelled after: the output of seamcheck.py --annotate on it, with a red line over each join](docs/before-after.png)
 
-The picture above is `fixtures/bad.png` (left) and that `annotated.png` (right); rebuild it with `python3 tools/make_readme_picture.py`. Exit code 0 tiles, 1 does not tile, 2 cannot run.
+The picture above is `fixtures/bad.png` placed 2x2 (left) and that `annotated.png` (right); rebuild it with `python3 tools/make_readme_picture.py`. Exit code 0 tiles, 1 does not tile, 2 cannot run.
 
 ## Use
 
