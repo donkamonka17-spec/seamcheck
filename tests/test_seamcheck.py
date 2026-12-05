@@ -96,6 +96,35 @@ class T(unittest.TestCase):
             self.assertEqual(rc, 0)  # seam 90 is exactly the limit 2.0 * 45
             self.assertIn("left/right: seam mean 90.00 max 90, interior mean 45.00", out)
             self.assertIn("top/bottom: seam mean 0.00 max 0, interior mean 0.00", out)
+    def test_fix_makes_bad_tiles_and_keeps_size(self):
+        with tempfile.TemporaryDirectory() as d:
+            q = os.path.join(d, "f.png")
+            self.assertEqual(run(self.fx("bad.png"), "--fix", q)[0], 1)  # verdict is on the input
+            self.assertEqual(Image.open(q).size, (128, 128))
+            self.assertEqual(run(q)[0], 0)
+    def test_fix_odd_size_and_cropped_texture(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "c.png"); q = os.path.join(d, "f.png")
+            Image.open(self.fx("good.png")).crop((0, 0, 97, 83)).save(p)
+            self.assertEqual(run(p, "--fix", q)[0], 1)
+            self.assertEqual(Image.open(q).size, (97, 83))
+            self.assertEqual(run(q)[0], 0)
+    def test_fix_unwritable(self):
+        self.assertEqual(run(self.fx("good.png"), "--fix", "/nonexistent-dir/f.png")[0], 2)
+    def test_same_file_refused_and_input_untouched(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "a.png"); link = os.path.join(d, "l.png")
+            Image.open(self.fx("bad.png")).save(p)
+            os.symlink(p, link)
+            before = open(p, "rb").read()
+            for args in (("--fix", p), ("--preview", p), ("--fix", link),
+                         ("--fix", os.path.join(d, "x.png"), "--preview", os.path.join(d, "x.png"))):
+                with self.assertRaises(SystemExit) as c:
+                    run(p, *args)
+                self.assertEqual(c.exception.code, 2)
+            self.assertEqual(open(p, "rb").read(), before)
+    def test_empty_fix_name_is_an_error(self):
+        self.assertEqual(run(self.fx("good.png"), "--fix", "")[0], 2)
     def test_cli_exit_code(self):
         r = subprocess.run([sys.executable, os.path.join(ROOT, "seamcheck.py"), self.fx("bad.png")], capture_output=True)
         self.assertEqual(r.returncode, 1)

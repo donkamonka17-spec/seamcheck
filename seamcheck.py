@@ -9,6 +9,7 @@ inside the image differ.
 Exit code: 0 tiles, 1 does not tile, 2 cannot run (bad file, bad option).
 """
 import argparse
+import os
 import sys
 
 from PIL import Image, ImageChops, ImageStat
@@ -67,6 +68,37 @@ def half_offset(im):
     return out
 
 
+def make_tileable(im):
+    """Cross-fade the image with its half-shifted copy.
+
+    The weight of the original is 0 at every edge and 1 in the middle, so the
+    edges come from the shifted copy, whose own edges were neighbours inside
+    the original. The result tiles, at the cost of blurring ("ghosting")
+    detail away from the middle.
+    """
+    w, h = im.size
+
+    def ramp(n):
+        r = Image.new("L", (n, 1))
+        r.putdata([round(255 * (1 - abs(2.0 * i / (n - 1) - 1))) for i in range(n)])
+        return r
+
+    mx = ramp(w).resize((w, h), Image.NEAREST)
+    col = Image.new("L", (1, h))
+    col.putdata([round(255 * (1 - abs(2.0 * i / (h - 1) - 1))) for i in range(h)])
+    my = col.resize((w, h), Image.NEAREST)
+    mask = ImageChops.multiply(mx, my)
+    return Image.composite(im, half_offset(im), mask)
+
+
+def same_file(a, b):
+    """True if two paths are the same file (follows links; works if missing)."""
+    try:
+        return os.path.samefile(a, b)
+    except OSError:
+        return os.path.abspath(a) == os.path.abspath(b)
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -77,12 +109,24 @@ def main(argv=None):
     p.add_argument("--exact", action="store_true",
                    help="instead require the first and last column (and row) "
                         "to be identical, as loomwork cloths are")
+    p.add_argument("--fix", metavar="FILE",
+                   help="also write a tileable version of the image to FILE "
+                        "(PNG): the image cross-faded with its half-shifted "
+                        "copy, which blurs detail near the edges")
     p.add_argument("--preview", metavar="FILE",
                    help="write the image shifted by half its size, so seams "
                         "show in the middle (PNG)")
     a = p.parse_args(argv)
     if not 0 < a.ratio < float("inf"):
         p.error("--ratio must be a number above 0")
+    paths = [("image", a.image)]
+    for flag, v in (("--fix", a.fix), ("--preview", a.preview)):
+        if v is not None:
+            paths.append((flag, v))
+    for i in range(len(paths)):
+        for j in range(i + 1, len(paths)):
+            if same_file(paths[i][1], paths[j][1]):
+                p.error("%s and %s name the same file" % (paths[i][0], paths[j][0]))
     im = load(a.image)
     if im is None:
         return 2
@@ -90,11 +134,17 @@ def main(argv=None):
     if w < 3 or h < 3:
         print("seamcheck: image must be at least 3x3", file=sys.stderr)
         return 2
-    if a.preview:
+    if a.preview is not None:
         try:
             half_offset(im).save(a.preview, format="PNG")
         except OSError as e:
             print("seamcheck: cannot write %s: %s" % (a.preview, e), file=sys.stderr)
+            return 2
+    if a.fix is not None:
+        try:
+            make_tileable(im).save(a.fix, format="PNG")
+        except OSError as e:
+            print("seamcheck: cannot write %s: %s" % (a.fix, e), file=sys.stderr)
             return 2
     ok = True
     for axis, name in (("x", "left/right"), ("y", "top/bottom")):
