@@ -20,7 +20,7 @@ Exit code: `0` tiles, `1` does not tile, `2` cannot run (unreadable or oversized
 
 Options:
 
-- `--ratio R` the seam may differ at most R times more than interior neighbours (default 2.0). Seams with a mean difference under 2 (of 255) always pass.
+- `--ratio R` the seam may differ at most R times more than interior neighbours (default 2.0). The seam passes if its mean difference is at or below max(R x interior mean, 2.0), so on very smooth images a seam of up to 2 (of 255) passes whatever R is.
 - `--exact` instead require the first and last column, and the first and last row, to be identical. This is the convention of images made by [loomwork](https://github.com/donkamonka17-spec/loomwork); other tiles can pass the default test and fail this one.
 - `--fix FILE` also write a tileable-ish version of the image to FILE (PNG, RGB, same size; transparency is dropped). The image is cross-faded with its own half-shifted copy: the original counts fully at the very middle and not at all at the edges. The result's edges come from two neighbouring columns (rows) inside the original, so its seam is as smooth as one step of the image itself. That is usually enough to pass the default check, but not always: in one measurement, 24 of 144 random crops of loomwork gallery images still failed the check after `--fix`, so run `seamcheck` on the output. A wide band near the edges is a blend of two places, which shows as ghosting and lost detail. It is a quick repair, not a good one. The verdict printed and the exit code describe the input image. FILE must not be the input file or the `--preview` file (exit 2).
 - `--preview FILE` write the image shifted by half its size, wrapping round, as a PNG. A seam shows up as a visible line through the middle.
@@ -51,7 +51,7 @@ The hook checks each staged PNG and fails the commit if any has a seam (exit 1) 
 
 ## What it does not tell you
 
-In a small check of 36 textures that their publishers call seamless, the default test passed 35, missed a seam that both reviewers saw clearly in a busy texture, and failed one texture that looked fine: see [docs/in-the-wild.md](docs/in-the-wild.md). Treat a pass as a quick filter and look at `--preview`.
+In a small check of 36 textures that their publishers call seamless, the default test passed 35, missed a seam that both reviewers saw clearly in a busy texture, and failed one texture that looked fine: see [docs/in-the-wild.md](docs/in-the-wild.md). Treat a pass as a quick filter and look at `--preview`. A one-page [guide to reading the output](docs/reading-a-report.md) (based on that small study, two reviewers) shows how.
 
 This is a pixel comparison of two edges. It cannot see a repeating pattern that looks odd, or a seam that is as smooth as the image's own texture. The ratio rule is a judgement, not a measurement of how it looks to a person; try `--preview` on anything borderline. Images are read as RGB; transparency is ignored. An 8000 by 8000 noise image took about 2 seconds and about 1 GB of memory at peak in one measurement on one machine (an earlier pixel-loop version took about 66 seconds and 0.5 GB). Printed numbers can differ from that earlier version in the last digit.
 

@@ -1,0 +1,41 @@
+# Reading seamcheck's output: a one-page guide for texture artists
+
+Based on the README and docs/in-the-wild.md. Every figure below is tagged README or STUDY (docs/in-the-wild.md, a study of 36 textures).
+
+This is a reading aid for the default settings. It is not a claim that the checker finds all seams: on 12 synthetic seams the default caught 7 and missed 5 (see [docs/ground-truth.md](ground-truth.md)).
+
+## What the lines mean
+
+    left/right: seam mean 84.67 max 254, interior mean 0.67, limit 2.00 -> SEAM
+
+- seam mean / max: average and largest difference (0 to 255) between the last and first column (or row), the two edges that touch when the image repeats (README, "Use").
+- interior mean: the average difference between ordinary neighbouring columns (rows) inside the image, i.e. how much the texture changes from one pixel to the next (README).
+- limit = max(ratio x interior mean, 2.0); the seam passes if it is at or below the limit. The default ratio is 2.0 (README, "Options"). The 2.0 is a floor: on smooth images ratio x interior is tiny, so the limit shows as "limit 2.00" (in the README example 2.0 x 0.67 = 1.34, so the floor applies). STUDY rows at the floor: three-03 (both directions), three-04 top/bottom, wrad-16 left/right.
+- Two lines are printed, left/right and top/bottom. Either failing means DOES NOT TILE. Exit code 0 tiles, 1 does not, 2 could not run (README).
+
+## Ship or fix
+
+- Seam mean well under the limit and the `--preview` shows no line through the middle: ship.
+- Seam mean over the limit: look at `--preview` before trusting it. A fail can be a false alarm (below).
+- Passes but `--preview` shows a line, band or ghosting: fix it. The check can miss seams on busy, fine-grained textures (STUDY, "Results").
+- Borderline numbers: always look (README, "What it does not tell you").
+
+## --preview and --fix
+
+- `--preview FILE` writes the image shifted by half its size with wrap-around; a seam shows as a visible line through the middle (README). The study's reviewers looked at images shifted this way (STUDY).
+- `--fix FILE` writes a cross-faded, "tileable-ish" copy (PNG, RGB, transparency dropped) (README). It is a quick repair, not a good one: a wide band near the edges is a blend of two places and shows as ghosting and lost detail. In one README measurement, 24 of 144 random crops still failed the check after `--fix`, so run seamcheck on the output and look at it.
+
+## Worked examples
+
+- Bad: seam mean 84.67 (max 254) against interior 0.67, limit 2.00 in both directions: DOES NOT TILE (README example). Fix it.
+- Good: spex-04 left/right seam mean 2.09 (max 16) vs limit 5.25; top/bottom 2.76 vs 5.61. Both reviewers saw no seam (STUDY table).
+- False alarm: wrad-02 top/bottom seam mean 15.13 vs limit 13.45 failed, yet both reviewers saw no seam and the 2x2 repeat looked fine (STUDY).
+- Miss: wrad-12 passed (seam 12.59 vs limit 31.22; 15.30 vs 32.47) but both reviewers marked a clear seam (STUDY).
+
+## What is and is not established
+
+- The study is small: 36 textures from 3 repositories, hand-picked, 2 reviewers. It says nothing about rates (STUDY).
+- On a busy, high-contrast, fine-grained texture the check missed the one seam both reviewers marked clear; it also flagged one strong edge feature (STUDY).
+- It compares only two edges; it cannot see an odd-looking repeating pattern (README).
+- The study contained no gross seams (ramp, cut crop); the default check caught those only in the tool's own tests (STUDY).
+- The 2.0 ratio is a judgement, not a measure of what a person sees (README).
