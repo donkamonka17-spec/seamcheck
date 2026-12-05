@@ -45,6 +45,13 @@ def esc(text, prop=False):
     return text
 
 
+def plain(text):
+    """Text safe to print on a line of its own: no control characters, and it
+    cannot start with '::' (which GitHub reads as a workflow command)."""
+    text = "".join(c if c.isprintable() else "?" for c in text)
+    return "./" + text if text.startswith("::") else text
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, allow_abbrev=False,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -95,8 +102,8 @@ def main(argv=None):
             errors += 1
             detail = (err.getvalue().strip().splitlines() or ["cannot check"])[-1]
             print("::error file=%s::%s" % (esc(rel, True), esc(detail)))
-        print("%s  %s  %s" % (rel, status, detail))
-        rows.append((rel, status, detail))
+        print("%s  %s  %s" % (plain(rel), status, plain(detail)))
+        rows.append((plain(rel), status, plain(detail)))
     print("%d checked, %d with a seam, %d could not be checked" % (len(pngs), seams, errors))
     if a.summary_file:
         with open(a.summary_file, "a") as f:

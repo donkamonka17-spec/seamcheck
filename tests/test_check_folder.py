@@ -84,6 +84,19 @@ class T(unittest.TestCase):
         _, out, _ = run(self.d)
         self.assertIn("::error file=a%3Ab%2Cc.png::", out)
 
+    def test_hostile_file_names_cannot_inject_commands(self):
+        for name in ("x\n::error::PWN.png", "::stop-commands::.png", "y\r::warning::Z.png"):
+            self.put(name, "bad")
+        s = os.path.join(self.d, "s.md")
+        rc, out, _ = run(self.d, "--summary-file", s)
+        self.assertEqual(rc, 1)
+        for line in out.splitlines():
+            if line.startswith("::"):
+                self.assertTrue(line.startswith("::error file="), line)
+        for line in open(s).read().splitlines():
+            self.assertFalse(line.startswith("::"), line)
+        self.assertNotIn("\n::error::PWN", out)
+
     def test_args_pass_through(self):
         self.put("a.png", "good")
         self.assertEqual(run(self.d)[0], 0)
