@@ -39,6 +39,16 @@ The repository is also a composite action that checks every PNG in a folder and 
 
 It prints one line per file (`OK`, `SEAM` or `ERROR`) with the numbers, adds an error annotation naming each file with a seam, writes a table to the job summary, and checks all files before failing. The step fails if any file has a seam, and also if no PNG is found or a file cannot be read (an unreadable file is never counted as a pass). Without GitHub, `python3 tools/check_folder.py FOLDER` does the same and exits 0, 1 (a seam) or 2 (nothing has a seam but something could not be checked). The action installs the latest Pillow with pip. This repository's own CI runs the action on its fixtures: it must pass on a folder of good tiles and fail with a seam in it. Nobody outside has used it yet.
 
+## Use with pre-commit
+
+    repos:
+      - repo: https://github.com/donkamonka17-spec/seamcheck
+        rev: REV      # a tag or commit that contains .pre-commit-hooks.yaml
+        hooks:
+          - id: seamcheck   # optional: args: [--ratio, "1.5"] or [--exact]
+
+The hook checks each staged PNG and fails the commit if any has a seam (exit 1) or cannot be read (exit 2). Replace `REV` with a tag or commit of this repository that contains the hook.
+
 ## What it does not tell you
 
 In a small check of 36 textures that their publishers call seamless, the default test passed 35, missed a seam that both reviewers saw clearly in a busy texture, and failed one texture that looked fine: see [docs/in-the-wild.md](docs/in-the-wild.md). Treat a pass as a quick filter and look at `--preview`.

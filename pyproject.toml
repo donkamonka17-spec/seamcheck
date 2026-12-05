@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "seamcheck"
+version = "0.1.2"
+description = "Check whether an image tiles without a visible seam."
+requires-python = ">=3.8"
+dependencies = ["Pillow"]
+license = { file = "LICENSE" }
+
+[project.scripts]
+seamcheck-hook = "seamcheck_hook:main"
+
+[tool.setuptools]
+py-modules = ["seamcheck", "seamcheck_hook"]

@@ -1,0 +1,7 @@
+- id: seamcheck
+  name: seamcheck (PNG tiles have no seam)
+  description: Fail if a PNG does not tile without a visible seam.
+  entry: seamcheck-hook
+  language: python
+  files: '\.png$'
+  types: [file]
