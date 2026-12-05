@@ -30,7 +30,7 @@ Options:
 The repository is also a composite action that checks every PNG in a folder and fails the job if any has a seam:
 
     - uses: actions/checkout@v4
-    - uses: donkamonka17-spec/seamcheck@v0.1.1
+    - uses: donkamonka17-spec/seamcheck@v0.2.0
       with:
         path: textures          # folder, searched recursively (default ".")
         exclude: |              # optional globs relative to path, one per line
@@ -43,11 +43,11 @@ It prints one line per file (`OK`, `SEAM` or `ERROR`) with the numbers, adds an 
 
     repos:
       - repo: https://github.com/donkamonka17-spec/seamcheck
-        rev: REV      # a tag or commit that contains .pre-commit-hooks.yaml
+        rev: v0.2.0   # a tag or commit that contains .pre-commit-hooks.yaml
         hooks:
           - id: seamcheck   # optional: args: [--ratio, "1.5"] or [--exact]
 
-The hook checks each staged PNG and fails the commit if any has a seam (exit 1) or cannot be read (exit 2). Replace `REV` with a tag or commit of this repository that contains the hook.
+The hook checks each staged PNG and fails the commit if any has a seam (exit 1) or cannot be read (exit 2). Use v0.2.0 or any later tag or commit of this repository.
 
 ## What it does not tell you
 
