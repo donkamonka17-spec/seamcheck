@@ -25,6 +25,16 @@ This is a reading aid for the default settings. It is not a claim that the check
 - `--preview FILE` writes the image shifted by half its size with wrap-around; a seam shows as a visible line through the middle (README). The study's reviewers looked at images shifted this way (STUDY).
 - `--fix FILE` writes a cross-faded, "tileable-ish" copy (PNG, RGB, transparency dropped) (README). It is a quick repair, not a good one: a wide band near the edges is a blend of two places and shows as ghosting and lost detail. In one README measurement, 24 of 144 random crops still failed the check after `--fix` (five seeded reruns gave 17 to 25), so run seamcheck on the output and look at it.
 
+## Known false alarm: fine regular stripes
+
+A perfectly periodic stripe texture can be reported as a seam. We made 12 truly tileable high-frequency textures for this check (noise, checker, twill, grain, stripes, sines; each exactly periodic in its own size). At the default setting 1 of the 12 was flagged, at `--ratio 1.0` 7 were, at `--ratio 4.0` none. The one flagged at default is a vertical stripe texture of period 4 (seam 255 against an interior mean of about 125). Stripes of period 4, 6 and 8 were flagged at every image size tried; period 3 was not.
+
+Our reading, a guess consistent with these numbers: in a two-level stripe pattern the wrap pair is a full step like any other step, while the interior mean also counts the equal pairs, so the ratio is roughly 1 divided by the share of neighbour pairs that are steps. Few steps (wide bars) give a high ratio; period 4 sits just above the default limit of 2.
+
+What to do: look at the `--preview`; a true tile shows no line. If it shows none, try `--ratio 4`.
+
+Limits: one seed, vertical stripes only, 12 small synthetic images. Not a rate.
+
 ## Worked examples
 
 - Bad: seam mean 84.67 (max 254) against interior 0.67, limit 2.00 in both directions: DOES NOT TILE (README example). Fix it.
