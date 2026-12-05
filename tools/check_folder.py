@@ -28,6 +28,8 @@ def find_pngs(root, excludes):
             if not name.lower().endswith(".png"):
                 continue
             path = os.path.join(dirpath, name)
+            if path.startswith("-"):
+                path = "." + os.sep + path  # not an option for seamcheck
             rel = os.path.relpath(path, root).replace(os.sep, "/")
             if any(fnmatch.fnmatch(rel, g) for g in excludes):
                 continue
@@ -35,10 +37,18 @@ def find_pngs(root, excludes):
     return found
 
 
+def esc(text, prop=False):
+    """Escape text for a GitHub workflow command."""
+    text = text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+    if prop:
+        text = text.replace(":", "%3A").replace(",", "%2C")
+    return text
+
+
 def main(argv=None):
-    p = argparse.ArgumentParser(description=__doc__,
+    p = argparse.ArgumentParser(description=__doc__, allow_abbrev=False,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("folder")
+    p.add_argument("folder")  # put "--" before it if the name starts with a dash
     p.add_argument("--exclude", action="append", default=[],
                    help="glob on the path relative to FOLDER (repeatable)")
     p.add_argument("--args", default="", help="extra seamcheck options, one string")
@@ -47,10 +57,17 @@ def main(argv=None):
     if not os.path.isdir(a.folder):
         print("check_folder: not a folder: %s" % a.folder, file=sys.stderr)
         return 2
-    extra = shlex.split(a.args)
-    for bad in ("--fix", "--preview"):
-        if any(x == bad or x.startswith(bad + "=") for x in extra):
-            print("check_folder: %s is not allowed here" % bad, file=sys.stderr)
+    try:
+        extra = shlex.split(a.args)
+    except ValueError as e:
+        print("check_folder: cannot read --args: %s" % e, file=sys.stderr)
+        return 2
+    for x in extra:
+        name = x.split("=", 1)[0]
+        # argparse accepts abbreviations such as --fi, so refuse every prefix
+        if name.startswith("--") and len(name) >= 3 and any(
+                w.startswith(name) for w in ("--fix", "--preview")):
+            print("check_folder: %s is not allowed here" % x, file=sys.stderr)
             return 2
     pngs = find_pngs(a.folder, a.exclude)
     if not pngs:
@@ -72,12 +89,12 @@ def main(argv=None):
         elif rc == 1:
             status = "SEAM"
             seams += 1
-            print("::error file=%s::seam found (%s)" % (rel, detail))
+            print("::error file=%s::%s" % (esc(rel, True), esc("seam found (%s)" % detail)))
         else:
             status = "ERROR"
             errors += 1
             detail = (err.getvalue().strip().splitlines() or ["cannot check"])[-1]
-            print("::error file=%s::%s" % (rel, detail))
+            print("::error file=%s::%s" % (esc(rel, True), esc(detail)))
         print("%s  %s  %s" % (rel, status, detail))
         rows.append((rel, status, detail))
     print("%d checked, %d with a seam, %d could not be checked" % (len(pngs), seams, errors))

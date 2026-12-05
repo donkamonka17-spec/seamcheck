@@ -59,6 +59,31 @@ class T(unittest.TestCase):
             self.assertEqual(run(self.d, "--args=" + opt)[0], 2)
         self.assertEqual(os.listdir(self.d).count("o.png"), 0)
 
+    def test_abbreviations_of_fix_and_preview_refused(self):
+        self.put("a.png", "good")
+        for opt in ("--fi o.png", "--pre o.png", "--prev=o.png", "--fix"):
+            self.assertEqual(run(self.d, "--args=" + opt)[0], 2, opt)
+        self.assertNotIn("o.png", os.listdir(self.d))
+
+    def test_unbalanced_quote_is_error(self):
+        self.put("a.png", "good")
+        self.assertEqual(run(self.d, "--args=--ratio '3")[0], 2)
+
+    def test_dash_folder_and_dash_exclude(self):
+        dd = os.path.join(self.d, "-dash"); os.makedirs(dd)
+        shutil.copy(os.path.join(ROOT, "fixtures", "good.png"), os.path.join(dd, "a.png"))
+        shutil.copy(os.path.join(ROOT, "fixtures", "bad.png"), os.path.join(dd, "-bad.png"))
+        cwd = os.getcwd(); os.chdir(self.d)
+        try:
+            self.assertEqual(run("--exclude=-bad.png", "--", "-dash")[0], 0)
+        finally:
+            os.chdir(cwd)
+
+    def test_annotation_escaping(self):
+        self.put("a:b,c.png", "bad")
+        _, out, _ = run(self.d)
+        self.assertIn("::error file=a%3Ab%2Cc.png::", out)
+
     def test_args_pass_through(self):
         self.put("a.png", "good")
         self.assertEqual(run(self.d)[0], 0)
