@@ -41,6 +41,8 @@ It prints one line per file (`OK`, `SEAM` or `ERROR`) with the numbers, adds an 
 
 ## What it does not tell you
 
+In a small check of 36 textures that their publishers call seamless, the default test passed 35, missed a seam that both reviewers saw clearly in a busy texture, and failed one texture that looked fine: see [docs/in-the-wild.md](docs/in-the-wild.md). Treat a pass as a quick filter and look at `--preview`.
+
 This is a pixel comparison of two edges. It cannot see a repeating pattern that looks odd, or a seam that is as smooth as the image's own texture. The ratio rule is a judgement, not a measurement of how it looks to a person; try `--preview` on anything borderline. Images are read as RGB; transparency is ignored. An 8000 by 8000 noise image took about 2 seconds and about 1 GB of memory at peak in one measurement on one machine (an earlier pixel-loop version took about 66 seconds and 0.5 GB). Printed numbers can differ from that earlier version in the last digit.
 
 ## Tests
