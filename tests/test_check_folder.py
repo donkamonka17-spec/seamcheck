@@ -59,6 +59,13 @@ class T(unittest.TestCase):
             self.assertEqual(run(self.d, "--args=" + opt)[0], 2)
         self.assertEqual(os.listdir(self.d).count("o.png"), 0)
 
+    def test_quiet_refused(self):
+        self.put("a.png", "good")
+        for opt in ("--quiet", "--qui", "--quiet --ratio 0.5"):
+            rc, out, err = run(self.d, "--args=" + opt)
+            self.assertEqual(rc, 2, opt)
+            self.assertIn("not allowed", err)
+
     def test_abbreviations_of_fix_and_preview_refused(self):
         self.put("a.png", "good")
         for opt in ("--fi o.png", "--pre o.png", "--prev=o.png", "--fix"):

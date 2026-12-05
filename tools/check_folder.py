@@ -5,6 +5,7 @@
 
 One line per file, then a summary. Exit code: 0 every file tiles, 1 at least one
 seam, 2 no seam but at least one file could not be checked (or no PNG found).
+--quiet is not allowed in --args either (it would empty the per-file numbers; exit 2).
 --fix, --preview and --annotate are not allowed in --args: a check must not write
 files unless asked with --annotate-dir DIR, which writes one annotated PNG per
 failing file into DIR (created if absent; names are unique and never overwrite).
@@ -98,7 +99,7 @@ def main(argv=None):
         name = x.split("=", 1)[0]
         # argparse accepts abbreviations such as --fi, so refuse every prefix
         if name.startswith("--") and len(name) >= 3 and any(
-                w.startswith(name) for w in ("--fix", "--preview", "--annotate")):
+                w.startswith(name) for w in ("--fix", "--preview", "--annotate", "--quiet")):
             print("check_folder: %s is not allowed here" % x, file=sys.stderr)
             return 2
     pngs = find_pngs(a.folder, a.exclude)
