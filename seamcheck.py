@@ -108,6 +108,80 @@ def make_tileable(im):
     return Image.composite(im, half_offset(im), mask)
 
 
+STRIP = 24  # thickness in pixels of the step-strength strips
+RED, GREEN, BLUE = (255, 0, 0), (0, 200, 0), (0, 90, 255)
+
+
+def step_profile(im, axis):
+    """Mean absolute channel difference between each line and the next one,
+    wrapping round, so the last entry is the seam. Length is w (x) or h (y)."""
+    w, h = im.size
+    n = w if axis == "x" else h
+    out = []
+    for i in range(n):
+        j = (i + 1) % n
+        if axis == "x":
+            a, b = im.crop((i, 0, i + 1, h)), im.crop((j, 0, j + 1, h))
+        else:
+            a, b = im.crop((0, i, w, i + 1)), im.crop((0, j, w, j + 1))
+        out.append(sum(ImageStat.Stat(ImageChops.difference(a, b)).mean) / 3.0)
+    return out
+
+
+def differing_positions(im, axis):
+    """Positions along the seam where the wrap-edge pixel pair differs."""
+    w, h = im.size
+    if axis == "x":
+        a, b = im.crop((w - 1, 0, w, h)), im.crop((0, 0, 1, h))
+    else:
+        a, b = im.crop((0, h - 1, w, h)), im.crop((0, 0, w, 1))
+    return [i for i, (p, q) in enumerate(zip(a.getdata(), b.getdata())) if p != q]
+
+
+def annotated(im, seam_axes, exact):
+    """The image tiled 2x2 with the seams of the axes in seam_axes marked
+    (red lines over the two pixel lines either side of the join), with --exact
+    the differing edge pairs marked in blue along those lines, and a strip
+    per axis (below for x steps, right for y steps) whose bar length is the
+    step to the next line relative to the largest step on that axis."""
+    w, h = im.size
+    out = Image.new("RGB", (2 * w + STRIP, 2 * h + STRIP), (255, 255, 255))
+    for tx in (0, w):
+        for ty in (0, h):
+            out.paste(im, (tx, ty))
+    px = out.load()
+    if "x" in seam_axes:
+        for y in range(2 * h):
+            for x in (w - 1, w):
+                px[x, y] = RED
+    if "y" in seam_axes:
+        for x in range(2 * w):
+            for y in (h - 1, h):
+                px[x, y] = RED
+    if exact:
+        for i in differing_positions(im, "x"):
+            for y in (i, i + h):
+                for x in (w - 1, w):
+                    px[x, y] = BLUE
+        for i in differing_positions(im, "y"):
+            for x in (i, i + w):
+                for y in (h - 1, h):
+                    px[x, y] = BLUE
+    for axis, n in (("x", w), ("y", h)):
+        prof = step_profile(im, axis)
+        top = max(prof) or 1.0
+        for c in range(2 * n):
+            k = c % n
+            length = round((STRIP - 2) * prof[k] / top)
+            colour = RED if k == n - 1 else GREEN
+            for d in range(length):
+                if axis == "x":
+                    px[c, 2 * h + d] = colour
+                else:
+                    px[2 * w + d, c] = colour
+    return out
+
+
 def same_file(a, b):
     """True if two paths are the same file (follows links; works if missing)."""
     try:
@@ -135,6 +209,11 @@ def main(argv=None):
                    help="also write a tileable version of the image to FILE "
                         "(PNG): the image cross-faded with its half-shifted "
                         "copy, which blurs detail near the edges")
+    p.add_argument("--annotate", metavar="OUT.png",
+                   help="write the image tiled 2x2 to OUT.png with the seam "
+                        "lines marked in red (with --exact also the differing "
+                        "edge pairs in blue) and a step-strength strip per "
+                        "axis; the result printed is unchanged")
     p.add_argument("--preview", metavar="FILE",
                    help="write the image shifted by half its size, so seams "
                         "show in the middle (PNG)")
@@ -144,7 +223,8 @@ def main(argv=None):
     if a.lenient and a.exact:
         p.error("--lenient cannot be combined with --exact")
     paths = [("image", a.image)]
-    for flag, v in (("--fix", a.fix), ("--preview", a.preview)):
+    for flag, v in (("--fix", a.fix), ("--preview", a.preview),
+                    ("--annotate", a.annotate)):
         if v is not None:
             paths.append((flag, v))
     for i in range(len(paths)):
@@ -171,6 +251,7 @@ def main(argv=None):
             print("seamcheck: cannot write %s: %s" % (a.fix, e), file=sys.stderr)
             return 2
     ok = True
+    bad_axes = set()
     for axis, name in (("x", "left/right"), ("y", "top/bottom")):
         seam, mx, interior = axis_report(im, axis)
         if a.exact:
@@ -186,6 +267,14 @@ def main(argv=None):
         print("%s: seam mean %.2f max %d, interior mean %.2f, %s -> %s"
               % (name, seam, mx, interior, note, "ok" if good else "SEAM"))
         ok = ok and good
+        if not good:
+            bad_axes.add(axis)
+    if a.annotate is not None:
+        try:
+            annotated(im, bad_axes, a.exact).save(a.annotate, format="PNG")
+        except OSError as e:
+            print("seamcheck: cannot write %s: %s" % (a.annotate, e), file=sys.stderr)
+            return 2
     print("TILES" if ok else "DOES NOT TILE")
     return 0 if ok else 1
 

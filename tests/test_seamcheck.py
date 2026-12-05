@@ -3,7 +3,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, ROOT)
 import seamcheck
-from PIL import Image
+from PIL import Image, ImageChops
 
 def run(*args):
     out = io.StringIO()
@@ -188,6 +188,119 @@ class Lenient(unittest.TestCase):
             im.putdata([((i % 64) * 2,) * 3 for i in range(64 * 64)])
             im.save(p)
             self.assertEqual(run("--lenient", p)[0], 1)
+
+class Annotate(unittest.TestCase):
+    N = 32
+    def base(self):
+        import math
+        n = self.N
+        im = Image.new("RGB", (n, n))
+        im.putdata([(int(128 + 100 * math.sin(2 * math.pi * (i % n) / n)),
+                     int(128 + 100 * math.sin(2 * math.pi * (i // n) / n)), 90)
+                    for i in range(n * n)])
+        return im
+    def exact_base(self):
+        im, n = self.base(), self.N
+        im.paste(im.crop((0, 0, 1, n)), (n - 1, 0))
+        im.paste(im.crop((0, 0, n, 1)), (0, n - 1))
+        return im
+    def go(self, im, *flags):
+        d = tempfile.mkdtemp(dir=os.environ.get("TMPDIR"))
+        self.addCleanup(__import__("shutil").rmtree, d, True)
+        p, o = os.path.join(d, "i.png"), os.path.join(d, "o.png")
+        im.save(p)
+        before = run(p, *flags)
+        rc, out = run(p, "--annotate", o, *flags)
+        self.assertEqual((rc, out), before)
+        return rc, Image.open(o).convert("RGB") if os.path.exists(o) else None
+    def red_cols(self, a):
+        n = self.N
+        return [x for x in range(2 * n) if a.getpixel((x, 3)) == seamcheck.RED]
+    def red_rows(self, a):
+        n = self.N
+        return [y for y in range(2 * n) if a.getpixel((3, y)) == seamcheck.RED]
+    def test_clean_file_has_no_seam_marker_and_tiles_2x2(self):
+        im = self.base()
+        rc, a = self.go(im)
+        n = self.N
+        self.assertEqual(rc, 0)
+        self.assertEqual(a.size, (2 * n + seamcheck.STRIP,) * 2)
+        self.assertEqual(self.red_cols(a), [])
+        self.assertEqual(self.red_rows(a), [])
+        for tx, ty in ((0, 0), (n, 0), (0, n), (n, n)):
+            self.assertEqual(a.crop((tx, ty, tx + n, ty + n)).tobytes(), im.tobytes())
+    def test_injected_x_seam_marked_at_join(self):
+        im = self.base()
+        n = self.N
+        im.paste(im.crop((n // 2, 0, n // 2 + 1, n)), (n - 1, 0))
+        for y in range(n):
+            im.putpixel((n - 1, y), (0, 0, 0))
+        rc, a = self.go(im)
+        self.assertEqual(rc, 1)
+        self.assertEqual(self.red_cols(a), [n - 1, n])
+        self.assertEqual(self.red_rows(a), [])
+        # strip below: the longest bar sits at the seam column
+        lens = [sum(a.getpixel((c, 2 * n + d)) != (255, 255, 255)
+                    for d in range(seamcheck.STRIP)) for c in range(n)]
+        self.assertEqual(lens.index(max(lens)), n - 1)
+    def test_injected_y_seam_marked(self):
+        im = self.base()
+        n = self.N
+        for x in range(n):
+            im.putpixel((x, n - 1), (0, 0, 0))
+        rc, a = self.go(im)
+        self.assertEqual(rc, 1)
+        self.assertEqual(self.red_rows(a), [n - 1, n])
+        self.assertEqual(self.red_cols(a), [])
+    def test_one_pixel_shift(self):
+        n = self.N
+        im = self.base()
+        # wrapped shift of a tileable image still tiles: no marker
+        rc, a = self.go(ImageChops.offset(im, 1, 0))
+        self.assertEqual(rc, 0)
+        self.assertEqual(self.red_cols(a), [])
+        # unwrapped shift: columns move left by one, the last stays: seam
+        sh = im.copy()
+        sh.paste(im.crop((1, 0, n, n)), (0, 0))
+        sh.paste(im.crop((n - 1, 0, n, n)).transpose(Image.FLIP_LEFT_RIGHT).point(lambda v: 255 - v), (n - 1, 0))
+        rc, a = self.go(sh)
+        self.assertEqual(rc, 1)
+        self.assertEqual(self.red_cols(a), [n - 1, n])
+    def test_exact_marks_differing_pairs(self):
+        im = self.exact_base()
+        n = self.N
+        im.putpixel((n - 1, 5), (im.getpixel((0, 5))[0] + 1, 0, 0))
+        rc, a = self.go(im, "--exact")
+        self.assertEqual(rc, 1)
+        # the injected pair differs; the y axis also differs only where row ends differ
+        for y in (5, 5 + n):
+            self.assertEqual(a.getpixel((n - 1, y)), seamcheck.BLUE)
+            self.assertEqual(a.getpixel((n, y)), seamcheck.BLUE)
+        self.assertEqual(a.getpixel((n - 1, 6)), seamcheck.RED)
+    def test_exact_identical_edges_no_markers(self):
+        im = self.exact_base()
+        rc, a = self.go(im, "--exact")
+        self.assertEqual(rc, 0)
+        blue = [p for p in a.getdata() if p == seamcheck.BLUE]
+        self.assertEqual(blue, [])
+    def test_lenient_marks_same_as_verdict(self):
+        n = self.N
+        im = Image.new("RGB", (n, n))
+        im.putdata([(255,) * 3 if (i % n) % 4 < 2 else (0,) * 3 for i in range(n * n)])
+        rc, a = self.go(im, "--lenient")
+        self.assertEqual(rc, 0)
+        self.assertEqual(self.red_cols(a), [])
+        rc, a = self.go(im)
+        self.assertEqual(rc, 1)
+        self.assertEqual(self.red_cols(a), [n - 1, n])
+    def test_annotate_same_file_is_usage_error(self):
+        with self.assertRaises(SystemExit) as c:
+            run(self.fx("good.png"), "--annotate", self.fx("good.png"))
+        self.assertEqual(c.exception.code, 2)
+    def fx(self, n):
+        return os.path.join(ROOT, "fixtures", n)
+    def test_unwritable_output_is_exit_2(self):
+        self.assertEqual(run(self.fx("good.png"), "--annotate", os.path.join(ROOT, "no_such_dir", "o.png"))[0], 2)
 
 if __name__ == "__main__":
     unittest.main()
