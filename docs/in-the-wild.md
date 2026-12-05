@@ -4,19 +4,19 @@ A small measurement, not a benchmark. The question: do textures that their publi
 
 ## Method
 
-- 36 PNG files from 3 public GitHub repositories whose files carry an open licence (Unlicense or CC0 by the licence file in each repository) and whose description calls the textures seamless or tileable. Each row below gives the repository, the path and the commit it was fetched at. The images are not copied into this repository; fetch them from the source.
+- 36 PNG files from 3 public GitHub repositories whose files carry an open licence (Unlicense or CC0 by the licence file in each repository) and whose description or README calls the textures seamless or tileable. Each row below gives the repository, the path and the commit it was fetched at. The images are not copied into this repository; fetch them from the source.
 - `python3 seamcheck.py FILE` with default options (ratio 2.0), version at the time of writing (v0.1.2).
 - Independently of those numbers, two reviewers each looked at the images shifted by half their size with wrap-around (`--preview` style), nine to a sheet at about 300 px per image, and marked whether a seam shows in the middle: none, faint or clear. They had not seen seamcheck's output. One file (wrad-02) was also looked at as a 2x2 repetition.
-- Only 3 repositories were found that met the licence and wording bar; the sample is small and not random. Several repositories were left out because their licence was missing, non-open, recently changed, or the files were copies of other people's work. The four `three-*` files are height maps (grey), not colour textures; the `spex-*` repository states no source for its textures.
+- Only 3 repositories were found that met the licence and wording bar; the sample is small and hand-picked, not random. Several repositories were left out because their licence was missing, non-open or recently changed, or because they were mirrors of others' files without the original licence. The `three-*` files come from a repository that redistributes another site's CC0 textures; its own licence file says CC0. The four `three-*` files are height maps (grey), not colour textures; the `spex-*` repository states no source for its textures.
 
 ## Results
 
 - seamcheck: 35 of 36 pass, 1 fails (wrad-02, top/bottom).
-- Reviewers agreed on "no seam" for 30 files (29 that seamcheck passes, and wrad-02, which seamcheck fails). In the 2x2 repetition of wrad-02 the join is not visible: the brick courses and mortar lines run through the middle. So that failure looks like a false alarm: a strong horizontal feature at the edge compared with a smooth interior.
-- Both reviewers marked `wrad-12` as a clear seam, and seamcheck passes it: its seam difference (12.6 and 15.3) is below the ordinary neighbour differences of that busy texture, so the ratio test cannot see it. One reviewer marked `wrad-07` clear and the other faint; seamcheck passes it. Four more files (spex-08, spex-09, wrad-03, wrad-09) were marked faint by both; two of these may be features of the picture, not seams.
+- Reviewers agreed on "no seam" for 30 files (29 that seamcheck passes, and wrad-02, which seamcheck fails). In the 2x2 repetition of wrad-02 the join is not visible: the brick courses and mortar lines run through the middle. So that failure looks like a false alarm, probably a strong horizontal feature at the edge compared with a smooth interior.
+- Both reviewers marked `wrad-12` as a clear seam, and seamcheck passes it: its seam difference (12.6 and 15.3) is below the ordinary neighbour differences of that busy texture, so the ratio test probably cannot see it. One reviewer marked `wrad-07` clear and the other faint; seamcheck passes it. Four more files (spex-08, spex-09, wrad-03, wrad-09) were marked faint by both; three of these (spex-09, wrad-03, wrad-09) may be features of the picture, not seams.
 - Counting a file as "has a seam" if both reviewers marked it clear: seamcheck missed 1 of 1, and its one failure was not a seam to the reviewers. With 36 files this says only that the default test can miss a seam in a high-contrast, fine-grained texture and can flag a strong edge feature; it does not measure rates.
 
-What this means for use: the default check is a quick first filter and is good at gross seams (a ramp, a cut crop). It does not replace looking at `--preview`, especially for busy textures.
+What this means for use: the default check is a quick first filter and caught the gross seams in its own tests (a ramp, a cut crop); this study did not include any. It does not replace looking at `--preview`, especially for busy textures.
 
 ## Table
 
