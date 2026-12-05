@@ -281,7 +281,7 @@ class Annotate(unittest.TestCase):
         im = self.exact_base()
         rc, a = self.go(im, "--exact")
         self.assertEqual(rc, 0)
-        blue = [p for p in a.getdata() if p == seamcheck.BLUE]
+        blue = [p for p in seamcheck._pixels(a) if p == seamcheck.BLUE]
         self.assertEqual(blue, [])
     def test_lenient_marks_same_as_verdict(self):
         n = self.N
