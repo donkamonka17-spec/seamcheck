@@ -52,7 +52,7 @@ Limits: one seed, vertical stripes only, 12 small synthetic images. Not a rate.
 - The study contained no gross seams (ramp, cut crop); the default check caught those only in the tool's own tests (STUDY).
 - The 2.0 ratio is a judgement, not a measure of what a person sees (README).
 
-## Study numbers: --lenient and --fix
+## Study numbers for lenient and fix
 
 These are the full numbers behind the short `--lenient` and `--fix` bullets in the README.
 
