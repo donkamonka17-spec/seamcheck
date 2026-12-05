@@ -251,6 +251,10 @@ def main(argv=None):
     p.add_argument("--preview", metavar="FILE",
                    help="write the image shifted by half its size, so seams "
                         "show in the middle (PNG)")
+    p.add_argument("--quiet", action="store_true",
+                   help="print only the verdict line (TILES or DOES NOT TILE) "
+                        "on stdout; errors still go to stderr, exit codes "
+                        "are unchanged")
     a = p.parse_args(argv)
     if not 0 < a.ratio < float("inf"):
         p.error("--ratio must be a number above 0")
@@ -298,8 +302,9 @@ def main(argv=None):
             note = "limit %.2f" % limit
             if a.lenient:
                 note += " (lenient, nonzero interior mean %.2f)" % ref
-        print("%s: seam mean %.2f max %d, interior mean %.2f, %s -> %s"
-              % (name, seam, mx, interior, note, "ok" if good else "SEAM"))
+        if not a.quiet:
+            print("%s: seam mean %.2f max %d, interior mean %.2f, %s -> %s"
+                  % (name, seam, mx, interior, note, "ok" if good else "SEAM"))
         ok = ok and good
         if not good:
             bad_axes.add(axis)
