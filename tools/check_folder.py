@@ -96,12 +96,12 @@ def main(argv=None):
         elif rc == 1:
             status = "SEAM"
             seams += 1
-            print("::error file=%s::%s" % (esc(rel, True), esc("seam found (%s)" % detail)))
+            print("::error file=%s::%s" % (plain(esc(rel, True)), plain(esc("seam found (%s)" % detail))))
         else:
             status = "ERROR"
             errors += 1
             detail = (err.getvalue().strip().splitlines() or ["cannot check"])[-1]
-            print("::error file=%s::%s" % (esc(rel, True), esc(detail)))
+            print("::error file=%s::%s" % (plain(esc(rel, True)), plain(esc(detail))))
         print("%s  %s  %s" % (plain(rel), status, plain(detail)))
         rows.append((plain(rel), status, plain(detail)))
     print("%d checked, %d with a seam, %d could not be checked" % (len(pngs), seams, errors))
