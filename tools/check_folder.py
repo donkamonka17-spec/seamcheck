@@ -5,11 +5,14 @@
 
 One line per file, then a summary. Exit code: 0 every file tiles, 1 at least one
 seam, 2 no seam but at least one file could not be checked (or no PNG found).
---fix and --preview are not allowed in --args: a check must not write files.
+--fix, --preview and --annotate are not allowed in --args: a check must not write
+files unless asked with --annotate-dir DIR, which writes one annotated PNG per
+failing file into DIR (created if absent; names are unique and never overwrite).
 """
 import argparse
 import contextlib
 import fnmatch
+import hashlib
 import io
 import os
 import shlex
@@ -37,6 +40,23 @@ def find_pngs(root, excludes):
     return found
 
 
+def annotate_name(rel, outdir, taken):
+    """A name in outdir for rel: flattened path plus a short hash of it, so the same
+    basename in two folders never collides; never an existing file or a used name."""
+    stem = rel[:-4] if rel.lower().endswith(".png") else rel
+    flat = "".join(c if c.isalnum() or c in "-_." else "_" for c in stem.replace("/", "__"))
+    flat = flat.lstrip(".-")[:80] or "image"
+    tag = hashlib.sha1(rel.encode("utf-8", "surrogateescape")).hexdigest()[:8]
+    n = 0
+    while True:
+        name = "%s-%s%s.annotated.png" % (flat, tag, "" if n == 0 else "-%d" % n)
+        path = os.path.join(outdir, name)
+        if name not in taken and not os.path.lexists(path):
+            taken.add(name)
+            return path
+        n += 1
+
+
 def esc(text, prop=False):
     """Escape text for a GitHub workflow command."""
     text = text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
@@ -59,6 +79,8 @@ def main(argv=None):
     p.add_argument("--exclude", action="append", default=[],
                    help="glob on the path relative to FOLDER (repeatable)")
     p.add_argument("--args", default="", help="extra seamcheck options, one string")
+    p.add_argument("--annotate-dir", metavar="DIR",
+                   help="write an annotated PNG for each failing file into DIR")
     p.add_argument("--summary-file", help="also write a Markdown table here")
     a = p.parse_args(argv)
     if not os.path.isdir(a.folder):
@@ -73,10 +95,19 @@ def main(argv=None):
         name = x.split("=", 1)[0]
         # argparse accepts abbreviations such as --fi, so refuse every prefix
         if name.startswith("--") and len(name) >= 3 and any(
-                w.startswith(name) for w in ("--fix", "--preview")):
+                w.startswith(name) for w in ("--fix", "--preview", "--annotate")):
             print("check_folder: %s is not allowed here" % x, file=sys.stderr)
             return 2
     pngs = find_pngs(a.folder, a.exclude)
+    if a.annotate_dir is not None:
+        adir = os.path.realpath(a.annotate_dir)
+        if os.path.exists(adir) and not os.path.isdir(adir):
+            print("check_folder: not a folder: %s" % a.annotate_dir, file=sys.stderr)
+            return 2
+        # never check our own earlier output
+        pngs = [(r, q) for r, q in pngs
+                if os.path.dirname(os.path.realpath(q)) != adir]
+    taken = set()
     if not pngs:
         print("check_folder: no PNG files found under %s" % a.folder, file=sys.stderr)
         return 2
@@ -97,6 +128,17 @@ def main(argv=None):
             status = "SEAM"
             seams += 1
             print("::error file=%s::%s" % (plain(esc(rel, True)), plain(esc("seam found (%s)" % detail))))
+            if a.annotate_dir is not None:
+                try:
+                    os.makedirs(a.annotate_dir, exist_ok=True)
+                    target = annotate_name(rel, a.annotate_dir, taken)
+                    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                        arc = seamcheck.main([path] + extra + ["--annotate", target])
+                    if arc != 1:
+                        raise OSError("annotation not written")
+                    detail += "; annotated: " + os.path.basename(target)
+                except (OSError, SystemExit) as e:
+                    print("check_folder: cannot annotate %s: %s" % (plain(rel), e), file=sys.stderr)
         else:
             status = "ERROR"
             errors += 1

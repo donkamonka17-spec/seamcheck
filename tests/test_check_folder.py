@@ -112,6 +112,62 @@ class T(unittest.TestCase):
         self.assertEqual(run(self.d, "--summary-file", s)[0], 0)
         self.assertIn("| `a.png` | OK |", open(s).read())
 
+    def test_annotate_dir_one_png_per_failing_file_with_collisions(self):
+        os.makedirs(os.path.join(self.d, "s1")); os.makedirs(os.path.join(self.d, "s2"))
+        self.put("s1/bad.png", "bad"); self.put("s2/bad.png", "bad"); self.put("good.png", "good")
+        before = {r: open(os.path.join(self.d, r), "rb").read() for r in ("s1/bad.png", "s2/bad.png", "good.png")}
+        ad = os.path.join(self.d, "out", "deeper")  # absent, created
+        rc, out, err = run(self.d, "--annotate-dir", ad)
+        self.assertEqual(rc, 1, err)
+        names = sorted(os.listdir(ad))
+        self.assertEqual(len(names), 2)  # failing only, two distinct names
+        for n in names:
+            with Image.open(os.path.join(ad, n)) as im:
+                self.assertGreater(im.size[0], 0)
+        for r, b in before.items():
+            self.assertEqual(open(os.path.join(self.d, r), "rb").read(), b)
+
+    def test_annotate_dir_does_not_overwrite_existing_and_is_not_rechecked(self):
+        self.put("bad.png", "bad")
+        ad = os.path.join(self.d, "ann"); os.makedirs(ad)
+        first = os.path.join(ad, "x")
+        run(self.d, "--annotate-dir", ad)
+        (n,) = os.listdir(ad)
+        data = open(os.path.join(ad, n), "rb").read()
+        rc, out, _ = run(self.d, "--annotate-dir", ad)  # ann/ is inside the folder
+        self.assertIn("1 checked, 1 with a seam", out)  # own output not scanned
+        self.assertEqual(len(os.listdir(ad)), 2)
+        self.assertEqual(open(os.path.join(ad, n), "rb").read(), data)
+
+    def test_annotate_dir_not_a_folder_and_args_annotate_refused(self):
+        self.put("bad.png", "bad")
+        f = os.path.join(self.d, "file"); open(f, "w").write("x")
+        self.assertEqual(run(self.d, "--annotate-dir", f)[0], 2)
+        for opt in ("--annotate o.png", "--annot=o.png", "--an o.png"):
+            self.assertEqual(run(self.d, "--args=" + opt)[0], 2, opt)
+        self.assertNotIn("o.png", os.listdir(self.d))
+
+    def test_annotate_dir_all_good_creates_nothing(self):
+        self.put("a.png", "good")
+        ad = os.path.join(self.d, "never")
+        self.assertEqual(run(self.d, "--annotate-dir", ad)[0], 0)
+        self.assertFalse(os.path.exists(ad))
+
+    def test_default_off_output_identical_on_50_files(self):
+        for i in range(60):
+            self.put("sub/f%02d.png" % i, "bad" if i % 3 == 0 else "good")
+        rc1, out1, err1 = run(self.d)
+        before = sorted(os.listdir(self.d)), sorted(os.listdir(os.path.join(self.d, "sub")))
+        rc2, out2, err2 = run(self.d)
+        self.assertEqual((rc1, out1, err1), (rc2, out2, err2))
+        self.assertEqual(before, (sorted(os.listdir(self.d)), sorted(os.listdir(os.path.join(self.d, "sub")))))
+        self.assertNotIn("annotated", out1)
+        ad = os.path.join(self.d, "o")
+        rc3, out3, _ = run(self.d, "--annotate-dir", ad)
+        self.assertEqual(rc3, rc1)
+        self.assertEqual(len(os.listdir(ad)), 20)
+        self.assertEqual([l.split("; annotated")[0] for l in out3.splitlines()], out1.splitlines())
+
 
 if __name__ == "__main__":
     unittest.main()

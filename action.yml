@@ -10,6 +10,9 @@ inputs:
   args:
     description: Extra seamcheck options as one string, for example "--ratio 1.5" or "--exact".
     default: ""
+  annotate-dir:
+    description: Optional folder; when set, an annotated PNG is written there for each failing texture. Off by default.
+    default: ""
 runs:
   using: composite
   steps:
@@ -32,6 +35,7 @@ runs:
         SC_PATH: ${{ inputs.path }}
         SC_EXCLUDE: ${{ inputs.exclude }}
         SC_ARGS: ${{ inputs.args }}
+        SC_ANNOTATE: ${{ inputs.annotate-dir }}
         SC_ACTION: ${{ github.action_path }}
       run: |
         excl=()
@@ -40,4 +44,6 @@ runs:
         done <<< "$SC_EXCLUDE"
         summary=()
         if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then summary=("--summary-file=$GITHUB_STEP_SUMMARY"); fi
-        "$SEAMCHECK_PY" "$SC_ACTION/tools/check_folder.py" "${excl[@]}" "--args=$SC_ARGS" "${summary[@]}" -- "$SC_PATH"
+        ann=()
+        if [ -n "$SC_ANNOTATE" ]; then ann=("--annotate-dir=$SC_ANNOTATE"); fi
+        "$SEAMCHECK_PY" "$SC_ACTION/tools/check_folder.py" "${excl[@]}" "--args=$SC_ARGS" "${summary[@]}" "${ann[@]}" -- "$SC_PATH"
