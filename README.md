@@ -49,6 +49,8 @@ It prints one line per file (`OK`, `SEAM` or `ERROR`) with the numbers, adds an 
 
 The hook checks each staged PNG and fails the commit if any has a seam (exit 1) or cannot be read (exit 2). Use v0.2.0 or any later tag or commit of this repository.
 
+How-to: [Check whether a texture tiles seamlessly](docs/check-texture-tiles.md).
+
 ## What it does not tell you
 
 In a small check of 36 textures that their publishers call seamless, the default test passed 35, missed a seam that both reviewers saw clearly in a busy texture, and failed one texture that looked fine: see [docs/in-the-wild.md](docs/in-the-wild.md). Treat a pass as a quick filter and look at `--preview`. A one-page [guide to reading the output](docs/reading-a-report.md) (based on that small study, two reviewers) shows how.
