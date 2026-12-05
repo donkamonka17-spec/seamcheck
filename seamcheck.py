@@ -55,6 +55,23 @@ def axis_report(im, axis):
     return seam_mean, seam_max, interior
 
 
+def step_mean(im, axis):
+    """Mean of the nonzero absolute channel differences between interior
+    neighbours (0 if there are none). Used by --lenient."""
+    w, h = im.size
+    if axis == "x":
+        left, right = im.crop((0, 0, w - 1, h)), im.crop((1, 0, w, h))
+    else:
+        left, right = im.crop((0, 0, w, h - 1)), im.crop((0, 1, w, h))
+    hist = ImageChops.difference(left, right).histogram()
+    total = count = 0
+    for i, n in enumerate(hist):
+        if i % 256:
+            total += (i % 256) * n
+            count += n
+    return total / count if count else 0.0
+
+
 def half_offset(im):
     """The image shifted by half its size with wrap-around: seams move to the middle."""
     w, h = im.size
@@ -109,6 +126,11 @@ def main(argv=None):
     p.add_argument("--exact", action="store_true",
                    help="instead require the first and last column (and row) "
                         "to be identical, as loomwork cloths are")
+    p.add_argument("--lenient", action="store_true",
+                   help="compare the seam with the mean of the interior "
+                        "differences that are not zero, instead of the mean of "
+                        "all of them. Stops regular stripes being flagged but "
+                        "can miss small seams. Cannot be combined with --exact")
     p.add_argument("--fix", metavar="FILE",
                    help="also write a tileable version of the image to FILE "
                         "(PNG): the image cross-faded with its half-shifted "
@@ -119,6 +141,8 @@ def main(argv=None):
     a = p.parse_args(argv)
     if not 0 < a.ratio < float("inf"):
         p.error("--ratio must be a number above 0")
+    if a.lenient and a.exact:
+        p.error("--lenient cannot be combined with --exact")
     paths = [("image", a.image)]
     for flag, v in (("--fix", a.fix), ("--preview", a.preview)):
         if v is not None:
@@ -153,9 +177,12 @@ def main(argv=None):
             good = mx == 0
             note = "edges identical" if good else "edges differ"
         else:
-            limit = max(a.ratio * interior, LOW_FLOOR)
+            ref = step_mean(im, axis) if a.lenient else interior
+            limit = max(a.ratio * ref, LOW_FLOOR)
             good = seam <= limit
             note = "limit %.2f" % limit
+            if a.lenient:
+                note += " (lenient, nonzero interior mean %.2f)" % ref
         print("%s: seam mean %.2f max %d, interior mean %.2f, %s -> %s"
               % (name, seam, mx, interior, note, "ok" if good else "SEAM"))
         ok = ok and good

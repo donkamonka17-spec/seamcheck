@@ -129,5 +129,65 @@ class T(unittest.TestCase):
         r = subprocess.run([sys.executable, os.path.join(ROOT, "seamcheck.py"), self.fx("bad.png")], capture_output=True)
         self.assertEqual(r.returncode, 1)
 
+class Lenient(unittest.TestCase):
+    def fx(self, n):
+        return os.path.join(ROOT, "fixtures", n)
+    def stripes(self, d, period=4, size=64):
+        p = os.path.join(d, "s.png")
+        im = Image.new("RGB", (size, size))
+        im.putdata([(255,) * 3 if (i % size) % period < period // 2 else (0,) * 3
+                    for i in range(size * size)])
+        im.save(p)
+        return p
+    def test_stripes_fail_default_pass_lenient(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = self.stripes(d)
+            self.assertEqual(run(p)[0], 1)
+            self.assertEqual(run("--lenient", p)[0], 0)
+    def test_wider_stripes_too(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = self.stripes(d, 8, 64)
+            self.assertEqual(run(p)[0], 1)
+            self.assertEqual(run("--lenient", p)[0], 0)
+    def test_seam_fixture_still_fails(self):
+        rc, out = run("--lenient", self.fx("bad.png"))
+        self.assertEqual(rc, 1)
+        self.assertIn("lenient", out)
+    def test_good_fixture_still_passes(self):
+        self.assertEqual(run("--lenient", self.fx("good.png"))[0], 0)
+    def test_flat_passes(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "f.png")
+            Image.new("RGB", (16, 16), (10, 20, 30)).save(p)
+            self.assertEqual(run("--lenient", p)[0], 0)
+    def test_lenient_with_exact_is_usage_error(self):
+        with self.assertRaises(SystemExit) as c:
+            run("--lenient", "--exact", self.fx("good.png"))
+        self.assertEqual(c.exception.code, 2)
+    def test_ratio_combines(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = self.stripes(d, 8, 64)
+            self.assertEqual(run("--lenient", "--ratio", "0.5", p)[0], 1)
+            self.assertEqual(run("--lenient", "--ratio", "4", p)[0], 0)
+        with self.assertRaises(SystemExit) as c:
+            run("--lenient", "--ratio", "0", self.fx("good.png"))
+        self.assertEqual(c.exception.code, 2)
+    def test_fix_and_preview_combine(self):
+        with tempfile.TemporaryDirectory() as d:
+            f, v = os.path.join(d, "f.png"), os.path.join(d, "v.png")
+            self.assertEqual(run("--lenient", "--fix", f, "--preview", v, self.fx("bad.png"))[0], 1)
+            self.assertTrue(os.path.getsize(f) > 0 and os.path.getsize(v) > 0)
+    def test_default_output_unchanged_by_flag_absence(self):
+        rc, out = run(self.fx("bad.png"))
+        self.assertNotIn("lenient", out)
+    def test_one_step_seam_is_not_hidden(self):
+        # smooth ramp with a hard jump at the wrap: still a seam when lenient
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "r.png")
+            im = Image.new("RGB", (64, 64))
+            im.putdata([((i % 64) * 2,) * 3 for i in range(64 * 64)])
+            im.save(p)
+            self.assertEqual(run("--lenient", p)[0], 1)
+
 if __name__ == "__main__":
     unittest.main()
