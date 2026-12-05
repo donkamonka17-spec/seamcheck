@@ -105,3 +105,32 @@ jobs:
         run: |
           echo "outcome of the --exact step: $OUTCOME"
           [ "$OUTCOME" = "failure" ]
+
+  action-windows:
+    runs-on: windows-latest
+    name: the action on a Windows runner (good passes, seam fails)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Good folder (must pass)
+        uses: ./
+        with:
+          path: fixtures
+          exclude: bad.png
+      - name: Folder with the bad tile (must fail)
+        id: bad
+        continue-on-error: true
+        uses: ./
+        with:
+          path: fixtures
+      - name: The bad folder really failed
+        shell: bash
+        env:
+          OUTCOME: ${{ steps.bad.outcome }}
+        run: |
+          echo "outcome: $OUTCOME"
+          [ "$OUTCOME" = "failure" ]

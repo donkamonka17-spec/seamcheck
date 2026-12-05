@@ -16,8 +16,16 @@ runs:
     - name: Install Pillow
       shell: bash
       run: |
-        python3 -m venv "$RUNNER_TEMP/seamcheck-venv"
-        "$RUNNER_TEMP/seamcheck-venv/bin/python" -m pip install Pillow
+        py=python3
+        command -v python3 >/dev/null 2>&1 || py=python
+        "$py" -m venv "$RUNNER_TEMP/seamcheck-venv"
+        if [ -x "$RUNNER_TEMP/seamcheck-venv/bin/python" ]; then
+          vpy="$RUNNER_TEMP/seamcheck-venv/bin/python"
+        else
+          vpy="$RUNNER_TEMP/seamcheck-venv/Scripts/python.exe"
+        fi
+        echo "SEAMCHECK_PY=$vpy" >> "$GITHUB_ENV"
+        "$vpy" -m pip install Pillow
     - name: Check PNG files
       shell: bash
       env:
@@ -32,4 +40,4 @@ runs:
         done <<< "$SC_EXCLUDE"
         summary=()
         if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then summary=("--summary-file=$GITHUB_STEP_SUMMARY"); fi
-        "$RUNNER_TEMP/seamcheck-venv/bin/python" "$SC_ACTION/tools/check_folder.py" "${excl[@]}" "--args=$SC_ARGS" "${summary[@]}" -- "$SC_PATH"
+        "$SEAMCHECK_PY" "$SC_ACTION/tools/check_folder.py" "${excl[@]}" "--args=$SC_ARGS" "${summary[@]}" -- "$SC_PATH"
