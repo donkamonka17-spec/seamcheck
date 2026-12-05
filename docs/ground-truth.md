@@ -25,19 +25,30 @@ Run: `python3 corpus/run_corpus.py SOME_EMPTY_DIR`. PNGs are not committed.
 | `--ratio 4.0` | 12 | 0 | 4 | 8 |
 | `--exact` | 0 | 12 | 12 | 0 |
 
-Misses at the default: offset on stripes (1), brightness step on random
-noise (1), and three of the four one-pixel shifts (value noise, blobs,
-stripes). The one-pixel shift on smooth textures is the weak spot: a
-one-pixel phase jump in a smooth image differs little more than neighbours do.
+At the default setting the checker missed 5 of these 12 seams, and passed
+all 12 tileable images. Do not read the default as "catches seams"; on this
+corpus it caught 7 and missed 5. The misses: offset on stripes (1),
+brightness step on random noise (1), and three of the four one-pixel shifts
+(value noise, blobs, stripes). Our guess, not tested here, is that a
+one-pixel phase jump is hard to see in a smooth image because it differs
+little more than neighbours do.
 At ratio 1.0, false alarms were two blob textures, one sine texture and the
-random-pixel texture (a wrap pair differs by chance about as much as any pair).
-`--exact` is meant for images whose first and last column are duplicates
-(the loomwork convention); these textures are not built that way, so it
-rejects all of them. That row is not a defect of the option.
+random-pixel texture. Our guess, also untested, is that in random pixels a
+wrap pair differs by chance about as much as any pair.
+
+The `--exact` row says only that this option measures something else.
+`--exact` requires the first and last column (and row) to be identical, the
+loomwork convention (see the README). These textures are periodic with
+period equal to the image size, so their first and last columns are
+neighbours in the cycle, not duplicates; every image fails, tileable or not,
+which is why "seam caught" reads 12 there. Because it rejects everything,
+this row tells you nothing about how well `--exact` works on images built
+for it, and none about the default test.
 
 ## Limits
 
-- 24 images, synthetic, 8-bit RGB, small. Counts are not rates.
+- 24 images, synthetic, 8-bit RGB, small. Counts are not rates and do not
+  generalise to real photos.
 - The defects are ours; real seams (cropped photos, retouching) may differ.
 - A "seam" here is any mismatch across the wrap; some are mild by design.
 - One run, one Pillow version, no randomness in the checker itself.
