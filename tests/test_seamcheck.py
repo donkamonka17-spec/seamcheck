@@ -82,6 +82,20 @@ class T(unittest.TestCase):
             self.assertEqual(run(self.fx("good.png"))[0], 2)
         finally:
             Image.MAX_IMAGE_PIXELS = old
+    def test_hand_computed_numbers(self):
+        # 3 columns, 1 colour: values 0, 30, 90. Seam = |90-0| = 90;
+        # interior neighbours: |0-30| = 30 and |30-90| = 60, mean 45.
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "h.png")
+            im = Image.new("RGB", (3, 3))
+            for y in range(3):
+                for x, v in enumerate((0, 30, 90)):
+                    im.putpixel((x, y), (v, v, v))
+            im.save(p)
+            rc, out = run(p)
+            self.assertEqual(rc, 0)  # seam 90 is exactly the limit 2.0 * 45
+            self.assertIn("left/right: seam mean 90.00 max 90, interior mean 45.00", out)
+            self.assertIn("top/bottom: seam mean 0.00 max 0, interior mean 0.00", out)
     def test_cli_exit_code(self):
         r = subprocess.run([sys.executable, os.path.join(ROOT, "seamcheck.py"), self.fx("bad.png")], capture_output=True)
         self.assertEqual(r.returncode, 1)

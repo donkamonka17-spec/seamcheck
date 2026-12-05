@@ -11,7 +11,7 @@ Exit code: 0 tiles, 1 does not tile, 2 cannot run (bad file, bad option).
 import argparse
 import sys
 
-from PIL import Image
+from PIL import Image, ImageChops, ImageStat
 
 LOW_FLOOR = 2.0  # mean differences below this (0..255) always count as fine
 
@@ -32,35 +32,25 @@ def load(path):
 
 
 def diffs(a, b):
-    """Mean and max absolute channel difference between two pixel lists."""
-    n = len(a)
-    tot = 0
-    mx = 0
-    for p, q in zip(a, b):
-        for i in range(3):
-            d = abs(p[i] - q[i])
-            tot += d
-            if d > mx:
-                mx = d
-    return tot / (3.0 * n), mx
+    """Mean and max absolute channel difference between two same-size images."""
+    d = ImageChops.difference(a, b)
+    st = ImageStat.Stat(d)
+    mean = sum(st.mean) / 3.0
+    mx = max(hi for _, hi in st.extrema)
+    return mean, mx
 
 
 def axis_report(im, axis):
     """Compare the wrap-around seam with interior neighbours on one axis."""
     w, h = im.size
-    px = im.load()
     if axis == "x":
-        line = lambda i: [px[i, y] for y in range(h)]
-        n = w
+        first, last = im.crop((0, 0, 1, h)), im.crop((w - 1, 0, w, h))
+        left, right = im.crop((0, 0, w - 1, h)), im.crop((1, 0, w, h))
     else:
-        line = lambda i: [px[x, i] for x in range(w)]
-        n = h
-    seam_mean, seam_max = diffs(line(n - 1), line(0))
-    tot = 0.0
-    for i in range(n - 1):
-        m, _ = diffs(line(i), line(i + 1))
-        tot += m
-    interior = tot / (n - 1)
+        first, last = im.crop((0, 0, w, 1)), im.crop((0, h - 1, w, h))
+        left, right = im.crop((0, 0, w, h - 1)), im.crop((0, 1, w, h))
+    seam_mean, seam_max = diffs(last, first)
+    interior, _ = diffs(left, right)
     return seam_mean, seam_max, interior
 
 

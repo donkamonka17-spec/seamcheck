@@ -26,7 +26,7 @@ Options:
 
 ## What it does not tell you
 
-This is a pixel comparison of two edges. It cannot see a repeating pattern that looks odd, or a seam that is as smooth as the image's own texture. The ratio rule is a judgement, not a measurement of how it looks to a person; try `--preview` on anything borderline. Images are read as RGB; transparency is ignored. It is plain Python, so large images are slow: one 8000 by 8000 image took about 60 seconds and 523 MB in one measurement on one machine.
+This is a pixel comparison of two edges. It cannot see a repeating pattern that looks odd, or a seam that is as smooth as the image's own texture. The ratio rule is a judgement, not a measurement of how it looks to a person; try `--preview` on anything borderline. Images are read as RGB; transparency is ignored. An 8000 by 8000 noise image took about 2 seconds and about 1 GB of memory at peak in one measurement on one machine (an earlier pixel-loop version took about 66 seconds and 0.5 GB). Printed numbers can differ from that earlier version in the last digit.
 
 ## Tests
 
