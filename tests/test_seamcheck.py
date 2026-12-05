@@ -319,5 +319,27 @@ class Annotate(unittest.TestCase):
         finally:
             seamcheck.annotated = orig
 
+class Memory(unittest.TestCase):
+    def test_diff_histogram_bands_equal_whole(self):
+        im = Image.frombytes("RGB", (37, 53), os.urandom(37 * 53 * 3))
+        whole = ImageChops.difference(im.crop((0, 0, 36, 53)),
+                                      im.crop((1, 0, 37, 53))).histogram()
+        old = seamcheck.BAND_PIXELS
+        try:
+            for band in (1, 36, 100, 10 ** 6):
+                seamcheck.BAND_PIXELS = band
+                self.assertEqual(seamcheck.diff_histogram(
+                    im, (0, 0, 36, 53), (1, 0, 37, 53)), whole)
+        finally:
+            seamcheck.BAND_PIXELS = old
+
+    def test_rgb_file_loaded_without_copy_stays_usable(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "a.png")
+            Image.frombytes("RGB", (8, 8), os.urandom(192)).save(p)
+            im = seamcheck.load(p)
+            self.assertEqual(im.mode, "RGB")
+            self.assertEqual(im.getpixel((0, 0)), Image.open(p).getpixel((0, 0)))
+
 if __name__ == "__main__":
     unittest.main()

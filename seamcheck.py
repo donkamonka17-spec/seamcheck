@@ -19,51 +19,78 @@ LOW_FLOOR = 2.0  # mean differences below this (0..255) always count as fine
 
 def load(path):
     try:
-        with Image.open(path) as im:
+        im = Image.open(path)
+        try:
             if im.mode in ("I", "I;16", "I;16L", "I;16B", "I;16N", "F"):
                 print("seamcheck: %s has more than 8 bits per channel, "
                       "which is not supported" % path, file=sys.stderr)
+                im.close()
                 return None
-            im = im.convert("RGB")
-            im.load()
-            return im
+            if im.mode == "RGB":
+                im.load()  # already RGB: keep the decoded pixels, no copy
+                return im
+            conv = im.convert("RGB")
+            conv.load()
+            im.close()
+            return conv
+        except BaseException:
+            im.close()
+            raise
     except (OSError, ValueError, Image.DecompressionBombError) as e:
         print("seamcheck: cannot read %s: %s" % (path, e), file=sys.stderr)
         return None
 
 
-def diffs(a, b):
-    """Mean and max absolute channel difference between two same-size images."""
-    d = ImageChops.difference(a, b)
-    st = ImageStat.Stat(d)
+BAND_PIXELS = 1 << 20  # pixels per band when comparing, keeps copies small
+
+
+def diff_histogram(im, box_a, box_b):
+    """Histogram of the absolute channel differences between two same-size
+    boxes (left, top, right, bottom) of im, computed in bands of rows so no
+    whole-image copy is made. Same numbers as one ImageChops.difference."""
+    aw, ah = box_a[2] - box_a[0], box_a[3] - box_a[1]
+    step = max(1, BAND_PIXELS // max(aw, 1))
+    total = None
+    for y in range(0, ah, step):
+        y2 = min(ah, y + step)
+        a = im.crop((box_a[0], box_a[1] + y, box_a[2], box_a[1] + y2))
+        b = im.crop((box_b[0], box_b[1] + y, box_b[2], box_b[1] + y2))
+        hist = ImageChops.difference(a, b).histogram()
+        total = hist if total is None else [p + q for p, q in zip(total, hist)]
+    return total
+
+
+def diffs(hist):
+    """Mean and max absolute channel difference from a diff histogram."""
+    st = ImageStat.Stat(hist)
     mean = sum(st.mean) / 3.0
     mx = max(hi for _, hi in st.extrema)
     return mean, mx
 
 
-def axis_report(im, axis):
-    """Compare the wrap-around seam with interior neighbours on one axis."""
+def _boxes(im, axis):
+    """(first, last, interior_left, interior_right) boxes for one axis."""
     w, h = im.size
     if axis == "x":
-        first, last = im.crop((0, 0, 1, h)), im.crop((w - 1, 0, w, h))
-        left, right = im.crop((0, 0, w - 1, h)), im.crop((1, 0, w, h))
-    else:
-        first, last = im.crop((0, 0, w, 1)), im.crop((0, h - 1, w, h))
-        left, right = im.crop((0, 0, w, h - 1)), im.crop((0, 1, w, h))
-    seam_mean, seam_max = diffs(last, first)
-    interior, _ = diffs(left, right)
+        return ((0, 0, 1, h), (w - 1, 0, w, h),
+                (0, 0, w - 1, h), (1, 0, w, h))
+    return ((0, 0, w, 1), (0, h - 1, w, h),
+            (0, 0, w, h - 1), (0, 1, w, h))
+
+
+def axis_report(im, axis):
+    """Compare the wrap-around seam with interior neighbours on one axis."""
+    first, last, left, right = _boxes(im, axis)
+    seam_mean, seam_max = diffs(diff_histogram(im, last, first))
+    interior, _ = diffs(diff_histogram(im, left, right))
     return seam_mean, seam_max, interior
 
 
 def step_mean(im, axis):
     """Mean of the nonzero absolute channel differences between interior
     neighbours (0 if there are none). Used by --lenient."""
-    w, h = im.size
-    if axis == "x":
-        left, right = im.crop((0, 0, w - 1, h)), im.crop((1, 0, w, h))
-    else:
-        left, right = im.crop((0, 0, w, h - 1)), im.crop((0, 1, w, h))
-    hist = ImageChops.difference(left, right).histogram()
+    _, _, left, right = _boxes(im, axis)
+    hist = diff_histogram(im, left, right)
     total = count = 0
     for i, n in enumerate(hist):
         if i % 256:
