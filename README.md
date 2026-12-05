@@ -9,6 +9,8 @@ Checks whether an image tiles without a visible seam: it compares the wrap-aroun
 
 The picture above is `fixtures/bad.png` placed 2x2 (left) and that `annotated.png` (right); rebuild it with `python3 tools/make_readme_picture.py`. Exit code 0 tiles, 1 does not tile, 2 cannot run.
 
+The default check is a quick filter: it missed 5 of 12 synthetic seams, see [What it does not tell you](#what-it-does-not-tell-you).
+
 ## Use
 
     python3 seamcheck.py tile.png
