@@ -31,7 +31,7 @@ A perfectly periodic stripe texture can be reported as a seam. We made 12 truly 
 
 Our reading, a guess consistent with these numbers: in a two-level stripe pattern the wrap pair is a full step like any other step, while the interior mean also counts the equal pairs, so the ratio is roughly 1 divided by the share of neighbour pairs that are steps. Few steps (wide bars) give a high ratio; period 4 sits just above the default limit of 2.
 
-What to do: look at the `--preview`; a true tile shows no line. If it shows none, try `--ratio 4`.
+What to do: look at the `--preview`; a true tile shows no line. If it shows none, try `--ratio 4` (enough for the period-4 case; wider bars give a higher ratio, so a plain period-8 stripe image still failed at 4 in our check and needs a larger value).
 
 Limits: one seed, vertical stripes only, 12 small synthetic images. Not a rate.
 
