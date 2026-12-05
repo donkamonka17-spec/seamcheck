@@ -25,6 +25,20 @@ Options:
 - `--fix FILE` also write a tileable-ish version of the image to FILE (PNG, RGB, same size; transparency is dropped). The image is cross-faded with its own half-shifted copy: the original counts fully at the very middle and not at all at the edges. The result's edges come from two neighbouring columns (rows) inside the original, so its seam is as smooth as one step of the image itself. That is usually enough to pass the default check, but not always: in one measurement, 24 of 144 random crops of loomwork gallery images still failed the check after `--fix`, so run `seamcheck` on the output. A wide band near the edges is a blend of two places, which shows as ghosting and lost detail. It is a quick repair, not a good one. The verdict printed and the exit code describe the input image. FILE must not be the input file or the `--preview` file (exit 2).
 - `--preview FILE` write the image shifted by half its size, wrapping round, as a PNG. A seam shows up as a visible line through the middle.
 
+## In CI (GitHub Actions)
+
+The repository is also a composite action that checks every PNG in a folder and fails the job if any has a seam:
+
+    - uses: actions/checkout@v4
+    - uses: donkamonka17-spec/seamcheck@v0.1.1
+      with:
+        path: textures          # folder, searched recursively (default ".")
+        exclude: |              # optional globs relative to path, one per line
+          ui/*
+        args: --ratio 1.5       # optional extra seamcheck options (not --fix or --preview)
+
+It prints one line per file (`OK`, `SEAM` or `ERROR`) with the numbers, adds an error annotation naming each file with a seam, writes a table to the job summary, and checks all files before failing. The step fails if any file has a seam, and also if no PNG is found or a file cannot be read (an unreadable file is never counted as a pass). Without GitHub, `python3 tools/check_folder.py FOLDER` does the same and exits 0, 1 (a seam) or 2 (nothing has a seam but something could not be checked). The action installs the latest Pillow with pip. This repository's own CI runs the action on its fixtures: it must pass on a folder of good tiles and fail with a seam in it. Nobody outside has used it yet.
+
 ## What it does not tell you
 
 This is a pixel comparison of two edges. It cannot see a repeating pattern that looks odd, or a seam that is as smooth as the image's own texture. The ratio rule is a judgement, not a measurement of how it looks to a person; try `--preview` on anything borderline. Images are read as RGB; transparency is ignored. An 8000 by 8000 noise image took about 2 seconds and about 1 GB of memory at peak in one measurement on one machine (an earlier pixel-loop version took about 66 seconds and 0.5 GB). Printed numbers can differ from that earlier version in the last digit.

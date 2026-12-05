@@ -1,0 +1,33 @@
+name: seamcheck
+description: Fail the job when a PNG in a folder does not tile without a visible seam.
+inputs:
+  path:
+    description: Folder searched recursively for .png files.
+    default: "."
+  exclude:
+    description: Globs (one per line) of paths, relative to the folder, to skip.
+    default: ""
+  args:
+    description: Extra seamcheck options as one string, for example "--ratio 1.5" or "--exact".
+    default: ""
+runs:
+  using: composite
+  steps:
+    - name: Install Pillow
+      shell: bash
+      run: python3 -m pip install Pillow
+    - name: Check PNG files
+      shell: bash
+      env:
+        SC_PATH: ${{ inputs.path }}
+        SC_EXCLUDE: ${{ inputs.exclude }}
+        SC_ARGS: ${{ inputs.args }}
+        SC_ACTION: ${{ github.action_path }}
+      run: |
+        excl=()
+        while IFS= read -r g; do
+          [ -n "$g" ] && excl+=(--exclude "$g")
+        done <<< "$SC_EXCLUDE"
+        summary=()
+        if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then summary=(--summary-file "$GITHUB_STEP_SUMMARY"); fi
+        python3 "$SC_ACTION/tools/check_folder.py" "$SC_PATH" "${excl[@]}" --args="$SC_ARGS" "${summary[@]}"

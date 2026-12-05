@@ -56,3 +56,42 @@ jobs:
           echo "bad rc=$rc"; [ "$rc" -eq 1 ]
           rc=0; python seamcheck.py fixtures/missing.png || rc=$?
           echo "missing rc=$rc"; [ "$rc" -eq 2 ]
+
+  action:
+    runs-on: ubuntu-latest
+    name: the action passes on good tiles and fails on a seam
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Folder without the bad tile (must pass)
+        uses: ./
+        with:
+          path: fixtures
+          exclude: bad.png
+      - name: Folder with the bad tile (must fail)
+        id: bad
+        continue-on-error: true
+        uses: ./
+        with:
+          path: fixtures
+      - name: The bad folder really failed
+        env:
+          OUTCOME: ${{ steps.bad.outcome }}
+        run: |
+          echo "outcome of the bad-tile step: $OUTCOME"
+          [ "$OUTCOME" = "failure" ]
+      - name: Options pass through (must fail with --exact on the good tile)
+        id: exact
+        continue-on-error: true
+        uses: ./
+        with:
+          path: fixtures
+          exclude: bad.png
+          args: --exact
+      - name: The --exact run really failed
+        env:
+          OUTCOME: ${{ steps.exact.outcome }}
+        run: |
+          echo "outcome of the --exact step: $OUTCOME"
+          [ "$OUTCOME" = "failure" ]
