@@ -169,5 +169,17 @@ class T(unittest.TestCase):
         self.assertEqual([l.split("; annotated")[0] for l in out3.splitlines()], out1.splitlines())
 
 
+
+    def test_annotate_multibyte_long_name_fits_file_name_limit(self):
+        name = "\u6f22" * 80 + ".png"  # 240 bytes + .png: the input fits, a naive output name would not
+        shutil.copy(os.path.join(ROOT, "fixtures", "bad.png"), os.path.join(self.d, name))
+        out_dir = os.path.join(self.d, "ann")
+        rc, out, err = run("--annotate-dir", out_dir, self.d)
+        self.assertEqual(rc, 1)
+        self.assertEqual(err, "")
+        made = os.listdir(out_dir)
+        self.assertEqual(len(made), 1)
+        self.assertLessEqual(len(made[0].encode("utf-8")), 255)
+
 if __name__ == "__main__":
     unittest.main()

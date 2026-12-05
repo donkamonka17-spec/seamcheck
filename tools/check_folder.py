@@ -45,7 +45,10 @@ def annotate_name(rel, outdir, taken):
     basename in two folders never collides; never an existing file or a used name."""
     stem = rel[:-4] if rel.lower().endswith(".png") else rel
     flat = "".join(c if c.isalnum() or c in "-_." else "_" for c in stem.replace("/", "__"))
-    flat = flat.lstrip(".-")[:80] or "image"
+    flat = flat.lstrip(".-")
+    while len(flat.encode("utf-8", "replace")) > 100:  # file name limit is 255 bytes, not characters
+        flat = flat[:-1]
+    flat = flat or "image"
     tag = hashlib.sha1(rel.encode("utf-8", "surrogateescape")).hexdigest()[:8]
     n = 0
     while True:
