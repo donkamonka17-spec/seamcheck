@@ -105,6 +105,46 @@ jobs:
         run: |
           echo "outcome of the --exact step: $OUTCOME"
           [ "$OUTCOME" = "failure" ]
+      - name: Annotate-dir empty on the bad tile (must fail, writes nothing)
+        id: noannotate
+        continue-on-error: true
+        uses: ./
+        with:
+          path: fixtures
+          annotate-dir: ""
+      - name: No annotate folder or annotated PNG without the input
+        shell: bash
+        env:
+          OUTCOME: ${{ steps.noannotate.outcome }}
+          ADIR: ${{ runner.temp }}/sc-annotated
+        run: |
+          echo "outcome of the empty annotate-dir step: $OUTCOME"
+          [ "$OUTCOME" = "failure" ]
+          [ ! -e "$ADIR" ]
+          stray=$(find . "$RUNNER_TEMP" -name "*.annotated.png" -not -path "*/venv/*" 2>/dev/null | head -n 1)
+          [ -z "$stray" ]
+      - name: Annotate-dir set on the bad tile (must fail)
+        id: annotate
+        continue-on-error: true
+        uses: ./
+        with:
+          path: fixtures
+          annotate-dir: ${{ runner.temp }}/sc-annotated
+      - name: The annotate folder holds a non-empty PNG
+        shell: bash
+        env:
+          OUTCOME: ${{ steps.annotate.outcome }}
+          ADIR: ${{ runner.temp }}/sc-annotated
+        run: |
+          echo "outcome of the annotate-dir step: $OUTCOME"
+          [ "$OUTCOME" = "failure" ]
+          ls -l "$ADIR"
+          n=0
+          for f in "$ADIR"/*.png; do
+            [ -s "$f" ] && n=$((n + 1))
+          done
+          echo "non-empty PNG files: $n"
+          [ "$n" -ge 1 ]
 
   action-windows:
     runs-on: windows-latest
@@ -134,3 +174,43 @@ jobs:
         run: |
           echo "outcome: $OUTCOME"
           [ "$OUTCOME" = "failure" ]
+      - name: Annotate-dir empty on the bad tile (must fail, writes nothing)
+        id: noannotate
+        continue-on-error: true
+        uses: ./
+        with:
+          path: fixtures
+          annotate-dir: ""
+      - name: No annotate folder or annotated PNG without the input
+        shell: bash
+        env:
+          OUTCOME: ${{ steps.noannotate.outcome }}
+          ADIR: ${{ runner.temp }}/sc-annotated
+        run: |
+          echo "outcome of the empty annotate-dir step: $OUTCOME"
+          [ "$OUTCOME" = "failure" ]
+          [ ! -e "$ADIR" ]
+          stray=$(find . "$RUNNER_TEMP" -name "*.annotated.png" -not -path "*/venv/*" 2>/dev/null | head -n 1)
+          [ -z "$stray" ]
+      - name: Annotate-dir set on the bad tile (must fail)
+        id: annotate
+        continue-on-error: true
+        uses: ./
+        with:
+          path: fixtures
+          annotate-dir: ${{ runner.temp }}/sc-annotated
+      - name: The annotate folder holds a non-empty PNG
+        shell: bash
+        env:
+          OUTCOME: ${{ steps.annotate.outcome }}
+          ADIR: ${{ runner.temp }}/sc-annotated
+        run: |
+          echo "outcome of the annotate-dir step: $OUTCOME"
+          [ "$OUTCOME" = "failure" ]
+          ls -l "$ADIR"
+          n=0
+          for f in "$ADIR"/*.png; do
+            [ -s "$f" ] && n=$((n + 1))
+          done
+          echo "non-empty PNG files: $n"
+          [ "$n" -ge 1 ]
