@@ -1,0 +1,127 @@
+#!/usr/bin/env python3
+"""seamcheck: does an image tile without a visible seam?
+
+Repeat the image on a grid. The pixel columns at the left and right edges
+become neighbours, and so do the top and bottom rows. This tool compares how
+much those wrap-around neighbours differ with how much ordinary neighbours
+inside the image differ.
+
+Exit code: 0 tiles, 1 does not tile, 2 cannot run (bad file, bad option).
+"""
+import argparse
+import sys
+
+from PIL import Image
+
+LOW_FLOOR = 2.0  # mean differences below this (0..255) always count as fine
+
+
+def load(path):
+    try:
+        with Image.open(path) as im:
+            if im.mode in ("I", "I;16", "I;16L", "I;16B", "I;16N", "F"):
+                print("seamcheck: %s has more than 8 bits per channel, "
+                      "which is not supported" % path, file=sys.stderr)
+                return None
+            im = im.convert("RGB")
+            im.load()
+            return im
+    except (OSError, ValueError, Image.DecompressionBombError) as e:
+        print("seamcheck: cannot read %s: %s" % (path, e), file=sys.stderr)
+        return None
+
+
+def diffs(a, b):
+    """Mean and max absolute channel difference between two pixel lists."""
+    n = len(a)
+    tot = 0
+    mx = 0
+    for p, q in zip(a, b):
+        for i in range(3):
+            d = abs(p[i] - q[i])
+            tot += d
+            if d > mx:
+                mx = d
+    return tot / (3.0 * n), mx
+
+
+def axis_report(im, axis):
+    """Compare the wrap-around seam with interior neighbours on one axis."""
+    w, h = im.size
+    px = im.load()
+    if axis == "x":
+        line = lambda i: [px[i, y] for y in range(h)]
+        n = w
+    else:
+        line = lambda i: [px[x, i] for x in range(w)]
+        n = h
+    seam_mean, seam_max = diffs(line(n - 1), line(0))
+    tot = 0.0
+    for i in range(n - 1):
+        m, _ = diffs(line(i), line(i + 1))
+        tot += m
+    interior = tot / (n - 1)
+    return seam_mean, seam_max, interior
+
+
+def half_offset(im):
+    """The image shifted by half its size with wrap-around: seams move to the middle."""
+    w, h = im.size
+    out = Image.new("RGB", (w, h))
+    hw, hh = w // 2, h // 2
+    rw, rh = w - hw, h - hh
+    out.paste(im.crop((hw, hh, w, h)), (0, 0))
+    out.paste(im.crop((0, hh, hw, h)), (rw, 0))
+    out.paste(im.crop((hw, 0, w, hh)), (0, rh))
+    out.paste(im.crop((0, 0, hw, hh)), (rw, rh))
+    return out
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__,
+                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("image")
+    p.add_argument("--ratio", type=float, default=2.0,
+                   help="seam may differ at most this many times more than "
+                        "interior neighbours (default 2.0)")
+    p.add_argument("--exact", action="store_true",
+                   help="instead require the first and last column (and row) "
+                        "to be identical, as loomwork cloths are")
+    p.add_argument("--preview", metavar="FILE",
+                   help="write the image shifted by half its size, so seams "
+                        "show in the middle (PNG)")
+    a = p.parse_args(argv)
+    if not 0 < a.ratio < float("inf"):
+        p.error("--ratio must be a number above 0")
+    im = load(a.image)
+    if im is None:
+        return 2
+    w, h = im.size
+    if w < 3 or h < 3:
+        print("seamcheck: image must be at least 3x3", file=sys.stderr)
+        return 2
+    if a.preview:
+        try:
+            half_offset(im).save(a.preview, format="PNG")
+        except OSError as e:
+            print("seamcheck: cannot write %s: %s" % (a.preview, e), file=sys.stderr)
+            return 2
+    ok = True
+    for axis, name in (("x", "left/right"), ("y", "top/bottom")):
+        seam, mx, interior = axis_report(im, axis)
+        if a.exact:
+            good = mx == 0
+            note = "edges identical" if good else "edges differ"
+        else:
+            limit = max(a.ratio * interior, LOW_FLOOR)
+            good = seam <= limit
+            note = "limit %.2f" % limit
+        print("%s: seam mean %.2f max %d, interior mean %.2f, %s -> %s"
+              % (name, seam, mx, interior, note, "ok" if good else "SEAM"))
+        ok = ok and good
+    print("TILES" if ok else "DOES NOT TILE")
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

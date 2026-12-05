@@ -1,0 +1,90 @@
+import io, os, subprocess, sys, tempfile, unittest, contextlib
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, ROOT)
+import seamcheck
+from PIL import Image
+
+def run(*args):
+    out = io.StringIO()
+    err = io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        rc = seamcheck.main(list(args))
+    return rc, out.getvalue()
+
+class T(unittest.TestCase):
+    def fx(self, n):
+        return os.path.join(ROOT, "fixtures", n)
+    def test_good(self):
+        self.assertEqual(run(self.fx("good.png"))[0], 0)
+    def test_bad(self):
+        self.assertEqual(run(self.fx("bad.png"))[0], 1)
+    def test_missing(self):
+        self.assertEqual(run(self.fx("nope.png"))[0], 2)
+    def test_not_an_image(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "x.png")
+            open(p, "w").write("junk")
+            self.assertEqual(run(p)[0], 2)
+    def test_tiny(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "t.png")
+            Image.new("RGB", (2, 2)).save(p)
+            self.assertEqual(run(p)[0], 2)
+    def test_flat_passes(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "f.png")
+            Image.new("RGB", (16, 16), (10, 20, 30)).save(p)
+            self.assertEqual(run(p)[0], 0)
+            self.assertEqual(run("--exact", p)[0], 0)
+    def test_exact_distinguishes(self):
+        # good fixture tiles by the ratio rule but its edges are not identical
+        self.assertEqual(run("--exact", self.fx("good.png"))[0], 1)
+    def test_preview_moves_seam_to_middle(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "p.png")
+            # good tile: still tiles after a wrap-around shift
+            self.assertEqual(run(self.fx("good.png"), "--preview", p)[0], 0)
+            self.assertEqual(run(p)[0], 0)
+            # bad tile: the jump is now in the middle of the preview
+            self.assertEqual(run(self.fx("bad.png"), "--preview", p)[0], 1)
+            im = Image.open(p).convert("RGB")
+            w = im.size[0]
+            jump = abs(im.getpixel((w // 2 - 1, 0))[0] - im.getpixel((w // 2, 0))[0])
+            self.assertGreater(jump, 100)
+    def test_preview_unwritable(self):
+        self.assertEqual(run(self.fx("good.png"), "--preview", "/nonexistent-dir/p.png")[0], 2)
+    def test_crop_breaks_tiling(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "c.png")
+            Image.open(self.fx("good.png")).crop((0, 0, 100, 100)).save(p)
+            self.assertEqual(run(p)[0], 1)
+    def test_odd_size_preview_dimensions(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "o.png"); q = os.path.join(d, "q.png")
+            Image.new("RGB", (7, 5), (1, 2, 3)).save(p)
+            self.assertEqual(run(p, "--preview", q)[0], 0)
+            self.assertEqual(Image.open(q).size, (7, 5))
+    def test_bad_ratio_exits_2(self):
+        for r in ("0", "-1", "nan", "inf"):
+            with self.assertRaises(SystemExit) as c:
+                run(self.fx("good.png"), "--ratio", r)
+            self.assertEqual(c.exception.code, 2)
+    def test_16bit_rejected(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "s.png")
+            Image.new("I;16", (8, 8)).save(p)
+            self.assertEqual(run(p)[0], 2)
+    def test_decompression_bomb_exits_2(self):
+        old = Image.MAX_IMAGE_PIXELS
+        Image.MAX_IMAGE_PIXELS = 100
+        try:
+            self.assertEqual(run(self.fx("good.png"))[0], 2)
+        finally:
+            Image.MAX_IMAGE_PIXELS = old
+    def test_cli_exit_code(self):
+        r = subprocess.run([sys.executable, os.path.join(ROOT, "seamcheck.py"), self.fx("bad.png")], capture_output=True)
+        self.assertEqual(r.returncode, 1)
+
+if __name__ == "__main__":
+    unittest.main()

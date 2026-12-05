@@ -1,0 +1,39 @@
+# seamcheck
+
+A small command-line check for one question: does this image tile without a visible seam?
+
+Repeat the image on a grid. Its left and right edges become neighbours, and so do its top and bottom edges. `seamcheck` compares how much those wrap-around neighbours differ with how much ordinary neighbouring pixels inside the image differ. One file, `seamcheck.py`, needs Python 3 and Pillow (`python3 -m pip install Pillow`).
+
+## Use
+
+    python3 seamcheck.py tile.png
+
+It prints one line per direction and a verdict, for example:
+
+    left/right: seam mean 84.67 max 254, interior mean 0.67, limit 2.00 -> SEAM
+    top/bottom: seam mean 84.67 max 254, interior mean 0.67, limit 2.00 -> SEAM
+    DOES NOT TILE
+
+Numbers are mean and maximum absolute channel differences (0 to 255) between the last and first column (or row), and the mean difference between ordinary neighbouring columns (rows).
+
+Exit code: `0` tiles, `1` does not tile, `2` cannot run (unreadable or oversized file, more than 8 bits per channel, image smaller than 3x3, unwritable preview, bad option such as `--ratio 0`).
+
+Options:
+
+- `--ratio R` the seam may differ at most R times more than interior neighbours (default 2.0). Seams with a mean difference under 2 (of 255) always pass.
+- `--exact` instead require the first and last column, and the first and last row, to be identical. This is the convention of images made by [loomwork](https://github.com/donkamonka17-spec/loomwork); other tiles can pass the default test and fail this one.
+- `--preview FILE` write the image shifted by half its size, wrapping round, as a PNG. A seam shows up as a visible line through the middle.
+
+## What it does not tell you
+
+This is a pixel comparison of two edges. It cannot see a repeating pattern that looks odd, or a seam that is as smooth as the image's own texture. The ratio rule is a judgement, not a measurement of how it looks to a person; try `--preview` on anything borderline. Images are read as RGB; transparency is ignored. It is plain Python, so large images are slow: one 8000 by 8000 image took about 60 seconds and 523 MB in one measurement on one machine.
+
+## Tests
+
+    python3 -m unittest discover -s tests
+
+The fixtures in `fixtures/` (`good.png` tiles, `bad.png` does not) are made by `tools/make_fixtures.py`. CI runs the tests on Python 3.12 only, with Pillow 10.4.0, 11.3.0 and the latest release, and checks the exit codes from the command line.
+
+## Licence
+
+MIT, see `LICENSE`.
