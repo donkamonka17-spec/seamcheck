@@ -5,6 +5,7 @@
 
 One line per file, then a summary. Exit code: 0 every file tiles, 1 at least one
 seam, 2 no seam but at least one file could not be checked (or no PNG found).
+If --summary-file cannot be written, one line goes to stderr and the exit code is still the folder verdict.
 --quiet is not allowed in --args either (it would empty the per-file numbers; exit 2).
 --fix, --preview and --annotate are not allowed in --args: a check must not write
 files unless asked with --annotate-dir DIR, which writes one annotated PNG per
@@ -172,11 +173,15 @@ def main(argv=None):
         rows.append((plain(rel), status, plain(detail)))
     print("%d checked, %d with a seam, %d could not be checked" % (len(pngs), seams, errors))
     if a.summary_file:
-        with open(a.summary_file, "a") as f:
-            f.write("| file | result | numbers |\n|---|---|---|\n")
-            for rel, st, d in rows:
-                f.write("| `%s` | %s | %s |\n" % (rel.replace("|", "\\|"), st, d.replace("|", "\\|")))
-            f.write("\n%d checked, %d with a seam, %d could not be checked\n" % (len(pngs), seams, errors))
+        try:
+            with open(a.summary_file, "a") as f:
+                f.write("| file | result | numbers |\n|---|---|---|\n")
+                for rel, st, d in rows:
+                    f.write("| `%s` | %s | %s |\n" % (rel.replace("|", "\\|"), st, d.replace("|", "\\|")))
+                f.write("\n%d checked, %d with a seam, %d could not be checked\n" % (len(pngs), seams, errors))
+        except OSError as e:
+            # The folder verdict stays the exit code: a summary that cannot be written must not look like a seam.
+            print("check_folder: cannot write summary file %s: %s" % (plain(a.summary_file), e.strerror or e), file=sys.stderr)
     return 1 if seams else (2 if errors else 0)
 
 

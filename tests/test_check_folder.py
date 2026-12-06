@@ -138,6 +138,31 @@ class T(unittest.TestCase):
         self.put("a.png", "good")
         self.assertEqual(run(self.d, "--args=--ratio abc")[0], 2)
 
+    def _bad_summary(self, kind, path, want_rc):
+        rc, out, err = run(self.d, "--summary-file", path)
+        self.assertEqual(rc, want_rc, kind)
+        self.assertNotIn("Traceback", err)
+        self.assertEqual(len(err.strip().splitlines()), 1)
+        self.assertIn("cannot write summary file", err)
+
+    def test_summary_file_missing_dir_keeps_verdict(self):
+        self.put("a.png", "good")
+        self._bad_summary("missing", os.path.join(self.d, "nodir", "s.md"), 0)
+
+    def test_summary_file_is_directory_keeps_verdict(self):
+        self.put("a.png", "good")
+        self._bad_summary("dir", os.path.join(self.d, "sub"), 0)
+        self.put("bad.png", "bad")
+        self._bad_summary("dir seam", os.path.join(self.d, "sub"), 1)
+
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root ignores permissions")
+    def test_summary_file_read_only_dir(self):
+        self.put("a.png", "good")
+        ro = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, ro)
+        os.chmod(ro, 0o500)
+        self.addCleanup(os.chmod, ro, 0o700)
+        self._bad_summary("ro", os.path.join(ro, "s.md"), 0)
+
     def test_summary_file(self):
         self.put("a.png", "good")
         s = os.path.join(self.d, "s.md")
