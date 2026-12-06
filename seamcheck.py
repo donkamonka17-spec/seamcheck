@@ -241,6 +241,33 @@ def same_file(a, b):
         return os.path.abspath(a) == os.path.abspath(b)
 
 
+HINT_SHARE = 0.5  # share of differing edge pairs that must lie under alpha 0
+
+
+def hidden_colour_share(im, alpha_im, axis):
+    """Among the wrap-around edge pixel pairs whose stored RGB differs, the
+    share where both pixels are fully transparent (alpha 0). None if no pair
+    differs. Looks at the two edge lines only."""
+    first, last, _, _ = _boxes(im, axis)
+    c1, c2 = im.crop(first).tobytes(), im.crop(last).tobytes()
+    a1, a2 = alpha_im.crop(first).tobytes(), alpha_im.crop(last).tobytes()
+    total = hidden = 0
+    for i in range(len(a1)):
+        if c1[3 * i:3 * i + 3] != c2[3 * i:3 * i + 3]:
+            total += 1
+            if a1[i] == 0 and a2[i] == 0:
+                hidden += 1
+    return hidden / total if total else None
+
+
+HINT = ("Note: this image has transparency, and most of the edge pixels that "
+        "differ are fully transparent (alpha 0). Colour stored under fully "
+        "transparent pixels is being compared, and it is usually invisible. "
+        "Next: clear the RGB where alpha is 0 (recipe in "
+        "docs/reading-a-report.md), then run again. This is a guess from the "
+        "edge pixels, not a measurement of how it looks.")
+
+
 def explain_lines(name, good, seam, mx, interior, exact, lenient, alpha=False):
     """Plain-language lines for one axis result (no '->', so tools that pick
     result lines by that marker never see them)."""
@@ -356,16 +383,16 @@ def main(argv=None):
             print("seamcheck: cannot write %s: %s" % (a.fix, e), file=sys.stderr)
             return 2
     alpha_im = None
-    if a.alpha:
+    if a.alpha or a.explain:
         alpha_im = load_alpha(a.image)
-        if alpha_im is None:
+        if alpha_im is None and a.alpha:
             print("seamcheck: --alpha: %s has no alpha channel, so alpha was "
                   "not checked" % a.image, file=sys.stderr)
     ok = True
     bad_axes = set()
     jobs = [(im, axis, name, False) for axis, name in
             (("x", "left/right"), ("y", "top/bottom"))]
-    if alpha_im is not None:
+    if alpha_im is not None and a.alpha:
         jobs += [(alpha_im, axis, "alpha " + name, True) for axis, name in
                  (("x", "left/right"), ("y", "top/bottom"))]
     for img, axis, name, is_alpha in jobs:
@@ -387,6 +414,11 @@ def main(argv=None):
             for line in explain_lines(name, good, seam, mx, interior,
                                       a.exact, a.lenient, is_alpha):
                 print("  " + line)
+            if (not good and not is_alpha and alpha_im is not None
+                    and alpha_im.size == img.size):
+                share = hidden_colour_share(img, alpha_im, axis)
+                if share is not None and share >= HINT_SHARE:
+                    print("  " + HINT)
         ok = ok and good
         if not good:
             bad_axes.add(axis)
