@@ -23,7 +23,7 @@ This is a reading aid for the default settings. It is not a claim that the check
 ## --preview and --fix
 
 - `--preview FILE` writes the image shifted by half its size with wrap-around; a seam shows as a visible line through the middle (README). The study's reviewers looked at images shifted this way (STUDY).
-- `--fix FILE` writes a cross-faded, "tileable-ish" copy (PNG, RGB, transparency dropped) (README). It is a quick repair, not a good one: a wide band near the edges is a blend of two places and shows as ghosting and lost detail. In one README measurement, 24 of 144 random crops still failed the check after `--fix` (five seeded reruns gave 17 to 25), so run seamcheck on the output and look at it.
+- `--fix FILE` writes a cross-faded, "tileable-ish" copy (PNG, RGB, transparency dropped) (README). It is a quick repair, not a good one: a wide band near the edges is a blend of two places and shows as ghosting and lost detail. In one measurement, 24 of 144 random crops still failed the check after `--fix` (five seeded reruns gave 17 to 25; the figures and protocol are in the last section of this page, "Study numbers for lenient and fix"), so run seamcheck on the output and look at it.
 
 ## Known false alarm: fine regular stripes
 
