@@ -66,7 +66,7 @@ To make a tile with Pillow that passes even `--exact`, use a function that repea
                                   int(127.5 + 127 * math.sin(u + v))))
     img.save("sine.png")
 
-Run on this machine, `python3 seamcheck.py sine.png --exact` printed `left/right: seam mean 0.00 max 0, interior mean 5.38, edges identical -> ok`, the same for `top/bottom`, then `TILES` (exit 0); the default check also said `TILES`. Using `x / w` instead gives a tile that repeats smoothly but whose first and last columns differ by one step, so it can pass the default check and fail `--exact`. Checked on this one 64x64 image only.
+Run on this machine, `python3 seamcheck.py sine.png --exact` printed `left/right: seam mean 0.00 max 0, interior mean 5.38, edges identical -> ok`, the same for `top/bottom`, then `TILES` (exit 0); the default check also said `TILES`. Using `x / w` instead gives a tile that repeats smoothly but whose first and last columns differ by one step, so it can pass the default check and fail `--exact`. Checked on this one 64x64 image only. With the `w - 1` period used above the first and last columns are equal, so when the tile is repeated that column shows twice (a doubled line at each join); if you want no doubled line, build the tile with `x / w` and use the default check, not `--exact`.
 
 ## In CI (GitHub Actions)
 
