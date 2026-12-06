@@ -45,7 +45,7 @@ Limits: one seed, vertical stripes only, 12 small synthetic images. Not a rate.
 
 On three 128 x 128 grey synthetic images (simulated) that tile exactly (a fine grid of period 4, hairline stripes of period 8, and a checker of 8 px cells, all wrapping around), the default check said DOES NOT TILE on every one. `--exact` also flagged them (it flags any image whose first and last column differ, and these are periodic, not edge-duplicated). `--lenient` flagged none, but it can miss weak edge seams (see the section above and ground-truth.md). Three images, one size: a count, not a rate, and it adds to the "1 of 12" figure above rather than replacing it.
 
-Cause, in plain words: the interior mean averages over every pair of neighbouring pixels, and on a grid or stripe pattern most neighbours are identical (difference 0), which drags the average down. The wrap step of a true tile is a normal full step of the pattern, so it comes out about twice the interior mean, over the limit. The first grid line below shows it (seam 168.75, interior 83.71, limit 167.42).
+Cause, in plain words: the interior mean averages over every pair of neighbouring pixels, and on a grid or stripe pattern most neighbours are identical (difference 0), which drags the average down. The wrap step of a true tile is a normal full step of the pattern, so it comes out at over twice the interior mean (2.0x for the grid, about 4x for the stripes, about 8x for the checker below), over the limit. The first grid line below shows it (seam 168.75, interior 83.71, limit 167.42).
 
 To reproduce (needs Pillow; run in an empty folder, with seamcheck.py given by its path):
 
