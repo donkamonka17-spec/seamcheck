@@ -23,7 +23,7 @@ How it works: repeat the image on a grid. Its left and right edges become neighb
 
 Numbers are mean and maximum absolute channel differences (0 to 255) between the last and first column (or row), and the mean difference between ordinary neighbouring columns (rows).
 
-Exit code: `0` tiles, `1` does not tile, `2` cannot run (unreadable or oversized file, more than 8 bits per channel, image smaller than 3x3, unwritable preview, bad option such as `--ratio 0`).
+Exit code: `0` tiles, `1` does not tile, `2` cannot run (unreadable or oversized file, more than 8 bits per channel, image smaller than 3x3, unwritable preview, bad option such as `--ratio 0`). A 16-bit grayscale PNG is refused (exit 2), while a 16-bit RGB PNG is read and converted to 8 bits before it is judged (checked on one small hand-made file of each kind: exit 2 and exit 1).
 
 Options:
 
