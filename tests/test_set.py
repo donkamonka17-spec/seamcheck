@@ -73,6 +73,16 @@ class SetMode(unittest.TestCase):
             rc, out, _ = run("--set", a, a)
             self.assertIn("all 2 maps are 8x8", out)
 
+    def test_one_file_grammar(self):
+        rc, out, _ = run("--set", fx("good.png"))
+        self.assertIn("the map is ", out)
+        self.assertNotIn("all 1 maps", out)
+
+    def test_bad_ratio_set_banner(self):
+        rc, _, err = run("--set", fx("good.png"), "--ratio", "0")
+        self.assertEqual(rc, 2)
+        self.assertIn("usage: seamcheck --set", err)
+
     def test_single_image_unchanged(self):
         rc, out, _ = run(fx("good.png"))
         self.assertEqual(rc, 0)

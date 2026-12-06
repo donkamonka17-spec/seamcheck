@@ -325,6 +325,8 @@ def set_main(argv):
     p.add_argument("--quiet", action="store_true",
                    help="print only SET TILES or SET DOES NOT TILE")
     a = p.parse_args(argv)
+    if not 0 < a.ratio < float("inf"):
+        p.error("--ratio must be a number above 0")
     flags = ["--ratio", repr(a.ratio)]
     flags += ["--exact"] if a.exact else []
     flags += ["--lenient"] if a.lenient else []
@@ -358,7 +360,11 @@ def set_main(argv):
                   "when tiled together" % ", ".join(
                       "%s %dx%d" % (f, *sizes[f]) for f in a.files))
         else:
-            print("all %d maps are %dx%d" % ((len(a.files),) + sizes[a.files[0]]))
+            w, h = sizes[a.files[0]]
+            if len(a.files) == 1:
+                print("the map is %dx%d" % (w, h))
+            else:
+                print("all %d maps are %dx%d" % (len(a.files), w, h))
         if first_bad:
             print("first map that breaks the tile: %s" % first_bad)
     print("SET DOES NOT TILE" if first_bad else "SET TILES")

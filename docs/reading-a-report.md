@@ -63,7 +63,7 @@ This keeps every pixel with alpha above 0 and sets the rest to (0, 0, 0, 0). Kee
 
 ## Checking a set of maps with --set
 
-`seamcheck --set A.png B.png C.png` runs the ordinary check on each file and prints one line per map, then `first map that breaks the tile: NAME` if one does. One map failing is enough for the material to show a seam, so fix the named one first and run again; later maps may fail too. The numbers behind each line are the same as for a single image (add no flags to see them: run the map alone). If the maps differ in size, a note says so; they will not line up when tiled together, and that is not counted as a failure.
+`seamcheck --set A.png B.png C.png` runs the ordinary check on each file and prints one line per map, then `first map that breaks the tile: NAME` if one does. One map failing is enough for the material to show a seam, so fix the named one first and run again; later maps may fail too. The numbers behind each line are the same as for a single image (add no flags to see them: run the map alone). If all maps have the same size, one line says `all N maps are WxH` (or `the map is WxH` for a single file); this only states the size and is not a check result. If the maps differ in size, a note says so instead; they will not line up when tiled together, and that is not counted as a failure.
 
 Limits: tested only on small synthetic images. A normal map is compared as plain colour, not as vectors, so a normal map can fail or pass here for reasons that do not match how it shades. Whether the maps belong to the same material is not checked.
 
