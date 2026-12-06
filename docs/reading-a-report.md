@@ -37,7 +37,7 @@ Our reading, a guess consistent with these numbers: in a two-level stripe patter
 
 What to do: look at the `--preview`; a true tile shows no line. If it shows none, try `--ratio 4` (enough for the period-4 case; wider bars give a higher ratio, so a plain period-8 stripe image still failed at 4 in our check and needs a larger value).
 
-Option: `--lenient` compares the seam with the mean of the interior differences that are not zero, which removes this kind of false alarm without a hand-picked ratio. In our study it cleared 9 of 9 tileable stripe images, the one flagged texture among 12 high-frequency ones and the wrad-02 flag (a false alarm by our reading), but on one set of 24 images (12 with seams) it missed 2 of the 8 seams the default caught (both one-pixel shifts). So a pass under `--lenient` is weaker evidence; check `--preview` for small shifts. Small synthetic sample, one study.
+Option: `--lenient` compares the seam with the mean of the interior differences that are not zero, which removes this kind of false alarm without a hand-picked ratio. In our study it cleared 9 of 9 tileable stripe images, the one flagged texture among 12 high-frequency ones and the wrad-02 flag (a false alarm by our reading), but on one set of 24 images (12 with seams) it missed 2 of the 8 seams the default caught (both one-pixel shifts). So a pass under `--lenient` is weaker evidence; check `--preview` for small shifts. With `--alpha`, `--lenient` can also pass an alpha seam when the interior has an equally large step (its limit uses the largest interior step). Small synthetic sample, one study.
 
 Limits: one seed, vertical stripes only, 12 small synthetic images. Not a rate.
 
