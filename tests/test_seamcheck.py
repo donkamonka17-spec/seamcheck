@@ -5,6 +5,21 @@ sys.path.insert(0, ROOT)
 import seamcheck
 from PIL import Image, ImageChops
 
+
+def _rd(p, mode="r"):
+    with open(p, mode) as fh:
+        return fh.read()
+
+
+def _wr(p, data):
+    with open(p, "w") as fh:
+        fh.write(data)
+
+
+def _size(p):
+    with Image.open(p) as im:
+        return im.size
+
 def run(*args):
     out = io.StringIO()
     err = io.StringIO()
@@ -24,7 +39,7 @@ class T(unittest.TestCase):
     def test_not_an_image(self):
         with tempfile.TemporaryDirectory() as d:
             p = os.path.join(d, "x.png")
-            open(p, "w").write("junk")
+            _wr(p, "junk")
             self.assertEqual(run(p)[0], 2)
     def test_tiny(self):
         with tempfile.TemporaryDirectory() as d:
@@ -64,7 +79,7 @@ class T(unittest.TestCase):
             p = os.path.join(d, "o.png"); q = os.path.join(d, "q.png")
             Image.new("RGB", (7, 5), (1, 2, 3)).save(p)
             self.assertEqual(run(p, "--preview", q)[0], 0)
-            self.assertEqual(Image.open(q).size, (7, 5))
+            self.assertEqual(_size(q), (7, 5))
     def test_bad_ratio_exits_2(self):
         for r in ("0", "-1", "nan", "inf"):
             with self.assertRaises(SystemExit) as c:
@@ -128,14 +143,14 @@ class T(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             q = os.path.join(d, "f.png")
             self.assertEqual(run(self.fx("bad.png"), "--fix", q)[0], 1)  # verdict is on the input
-            self.assertEqual(Image.open(q).size, (128, 128))
+            self.assertEqual(_size(q), (128, 128))
             self.assertEqual(run(q)[0], 0)
     def test_fix_odd_size_and_cropped_texture(self):
         with tempfile.TemporaryDirectory() as d:
             p = os.path.join(d, "c.png"); q = os.path.join(d, "f.png")
             Image.open(self.fx("good.png")).crop((0, 0, 97, 83)).save(p)
             self.assertEqual(run(p, "--fix", q)[0], 1)
-            self.assertEqual(Image.open(q).size, (97, 83))
+            self.assertEqual(_size(q), (97, 83))
             self.assertEqual(run(q)[0], 0)
     def test_fix_unwritable(self):
         self.assertEqual(run(self.fx("good.png"), "--fix", "/nonexistent-dir/f.png")[0], 2)
@@ -144,13 +159,13 @@ class T(unittest.TestCase):
             p = os.path.join(d, "a.png"); link = os.path.join(d, "l.png")
             Image.open(self.fx("bad.png")).save(p)
             os.symlink(p, link)
-            before = open(p, "rb").read()
+            before = _rd(p, "rb")
             for args in (("--fix", p), ("--preview", p), ("--fix", link),
                          ("--fix", os.path.join(d, "x.png"), "--preview", os.path.join(d, "x.png"))):
                 with self.assertRaises(SystemExit) as c:
                     run(p, *args)
                 self.assertEqual(c.exception.code, 2)
-            self.assertEqual(open(p, "rb").read(), before)
+            self.assertEqual(_rd(p, "rb"), before)
     def test_empty_fix_name_is_an_error(self):
         self.assertEqual(run(self.fx("good.png"), "--fix", "")[0], 2)
     def test_cli_exit_code(self):

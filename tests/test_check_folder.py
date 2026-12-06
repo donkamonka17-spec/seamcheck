@@ -6,6 +6,21 @@ import check_folder
 from PIL import Image
 
 
+def _rd(p, mode="r"):
+    with open(p, mode) as fh:
+        return fh.read()
+
+
+def _wr(p, data):
+    with open(p, "w") as fh:
+        fh.write(data)
+
+
+def _size(p):
+    with Image.open(p) as im:
+        return im.size
+
+
 def run(*args):
     out, err = io.StringIO(), io.StringIO()
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
@@ -36,13 +51,13 @@ class T(unittest.TestCase):
         self.assertIn("z.png  OK", out)  # did not stop at the first failure
 
     def test_unreadable_is_error_not_pass(self):
-        open(os.path.join(self.d, "x.png"), "w").write("junk")
+        _wr(os.path.join(self.d, "x.png"), "junk")
         rc, out, _ = run(self.d)
         self.assertEqual(rc, 2)
         self.assertIn("x.png  ERROR", out)
 
     def test_seam_beats_error_in_exit_code(self):
-        open(os.path.join(self.d, "x.png"), "w").write("junk"); self.put("b.png", "bad")
+        _wr(os.path.join(self.d, "x.png"), "junk"); self.put("b.png", "bad")
         self.assertEqual(run(self.d)[0], 1)
 
     def test_exclude(self):
@@ -120,7 +135,7 @@ class T(unittest.TestCase):
         for line in out.splitlines():
             if line.startswith("::"):
                 self.assertTrue(line.startswith("::error file="), line)
-        for line in open(s).read().splitlines():
+        for line in _rd(s).splitlines():
             self.assertFalse(line.startswith("::"), line)
         self.assertNotIn("\n::error::PWN", out)
 
@@ -167,12 +182,12 @@ class T(unittest.TestCase):
         self.put("a.png", "good")
         s = os.path.join(self.d, "s.md")
         self.assertEqual(run(self.d, "--summary-file", s)[0], 0)
-        self.assertIn("| `a.png` | OK |", open(s).read())
+        self.assertIn("| `a.png` | OK |", _rd(s))
 
     def test_annotate_dir_one_png_per_failing_file_with_collisions(self):
         os.makedirs(os.path.join(self.d, "s1")); os.makedirs(os.path.join(self.d, "s2"))
         self.put("s1/bad.png", "bad"); self.put("s2/bad.png", "bad"); self.put("good.png", "good")
-        before = {r: open(os.path.join(self.d, r), "rb").read() for r in ("s1/bad.png", "s2/bad.png", "good.png")}
+        before = {r: _rd(os.path.join(self.d, r), "rb") for r in ("s1/bad.png", "s2/bad.png", "good.png")}
         ad = os.path.join(self.d, "out", "deeper")  # absent, created
         rc, out, err = run(self.d, "--annotate-dir", ad)
         self.assertEqual(rc, 1, err)
@@ -182,7 +197,7 @@ class T(unittest.TestCase):
             with Image.open(os.path.join(ad, n)) as im:
                 self.assertGreater(im.size[0], 0)
         for r, b in before.items():
-            self.assertEqual(open(os.path.join(self.d, r), "rb").read(), b)
+            self.assertEqual(_rd(os.path.join(self.d, r), "rb"), b)
 
     def test_annotate_dir_does_not_overwrite_existing_and_is_not_rechecked(self):
         self.put("bad.png", "bad")
@@ -190,15 +205,15 @@ class T(unittest.TestCase):
         first = os.path.join(ad, "x")
         run(self.d, "--annotate-dir", ad)
         (n,) = os.listdir(ad)
-        data = open(os.path.join(ad, n), "rb").read()
+        data = _rd(os.path.join(ad, n), "rb")
         rc, out, _ = run(self.d, "--annotate-dir", ad)  # ann/ is inside the folder
         self.assertIn("1 checked, 1 with a seam", out)  # own output not scanned
         self.assertEqual(len(os.listdir(ad)), 2)
-        self.assertEqual(open(os.path.join(ad, n), "rb").read(), data)
+        self.assertEqual(_rd(os.path.join(ad, n), "rb"), data)
 
     def test_annotate_dir_not_a_folder_and_args_annotate_refused(self):
         self.put("bad.png", "bad")
-        f = os.path.join(self.d, "file"); open(f, "w").write("x")
+        f = os.path.join(self.d, "file"); _wr(f, "x")
         self.assertEqual(run(self.d, "--annotate-dir", f)[0], 2)
         for opt in ("--annotate o.png", "--annot=o.png", "--an o.png"):
             self.assertEqual(run(self.d, "--args=" + opt)[0], 2, opt)
