@@ -39,6 +39,12 @@ Options:
 
 - Note: `--explain`, `--alpha`, the hint above and `--set` (below) are on main and not in the v0.3.0 release; the pinned `@v0.3.0` action and hook do not have them yet.
 - `--set MAP [MAP ...]` check several maps of one texture (base colour, roughness, height, ...) in one call: `python3 seamcheck.py --set A.png B.png C.png`. Each file gets exactly the ordinary single-image check; the output is one line per map (`NAME: tiles|does not tile (left/right ok, top/bottom SEAM)`), a note on whether all maps have the same size (a different size is only reported, it does not change the verdict), the line `first map that breaks the tile: NAME` if any, then `SET TILES` or `SET DOES NOT TILE` (exit 0 / 1; 2 if a file cannot be read). Takes `--ratio`, `--exact`, `--lenient` and `--quiet` only; other options are refused (exit 2). Without `--set`, output and exit codes are unchanged; only the usage/help text differs, because it now lists `--set`. Limits: it is a loop, not a new measurement; every map is compared as colour (RGB), so a normal map is not treated as vectors, which may flag or pass it wrongly; there is no check that the maps belong together. Checked only on small synthetic images, not on real texture sets.
+
+  Options go after the maps, not before them (`--set --exact A.png B.png` is a usage error, exit 2):
+
+      python3 seamcheck.py --set albedo.png roughness.png height.png --exact
+
+  Run on three 64x64 test images made with Pillow whose first and last rows and columns match: prints `tiles (left/right ok, top/bottom ok)` for each, `all 3 maps are 64x64` and `SET TILES`, exit 0.
 - `--annotate OUT.png` write the image tiled 2x2 as a PNG, with a red line over the two pixel lines either side of each join whose axis the check reports as a seam, and below and to the right a strip per axis whose bar lengths show the step between each line and the next (relative to the largest step on that axis; the seam's own bar is red). With `--exact` the positions where the two wrap-around edge pixels differ are marked in blue. It shows where, not whether: the verdict printed and the exit code are unchanged, and without the flag nothing changes. OUT.png must not be the input file, `--fix` or `--preview` file (exit 2). The folder tool and the GitHub Action take it differently, see below.
 
 ## In CI (GitHub Actions)
@@ -52,6 +58,19 @@ The repository is also a composite action that checks every PNG in a folder and 
         exclude: |              # optional globs relative to path, one per line
           ui/*
         args: --ratio 1.5       # optional extra seamcheck options (not --fix or --preview)
+
+A minimal pull-request workflow around the same step, saved as `.github/workflows/textures.yml` (this file was not run on GitHub; only the step is the one shown above, the `name`, `on` and `jobs` lines are the usual GitHub Actions layout). It checks every PNG under `textures` on each pull request, not only the changed files:
+
+    name: textures
+    on: pull_request
+    jobs:
+      seams:
+        runs-on: ubuntu-latest
+        steps:
+          - uses: actions/checkout@v4
+          - uses: donkamonka17-spec/seamcheck@v0.3.0
+            with:
+              path: textures
 
 It prints one line per file (`OK`, `SEAM` or `ERROR`) with the numbers, adds an error annotation naming each file with a seam, writes a table to the job summary, and checks all files before failing. The step fails if any file has a seam, and also if no PNG is found or a file cannot be read (an unreadable file is never counted as a pass). Optionally, `python3 tools/check_folder.py --annotate-dir DIR FOLDER` (action input `annotate-dir`, default empty) writes one annotated PNG per failing texture into DIR, as `--annotate` does for one file. DIR is created if absent, names come from the file's path plus a short hash so equal basenames in different folders do not collide, nothing existing is overwritten, and without it nothing changes. The `annotate-dir` input runs in this repository's CI on a Linux and a Windows runner (one failing file each); other Windows paths are untested. `--args "--exact"` and `--args=--exact` both work. `--quiet` is refused in `--args` (exit 2) because it would empty the per-file numbers. `--quiet` and this refusal are on main, after the v0.3.0 tag, so a workflow pinned to v0.3.0 has neither. Without GitHub, `python3 tools/check_folder.py FOLDER` does the same and exits 0, 1 (a seam) or 2 (nothing has a seam but something could not be checked). The action installs the latest Pillow with pip. This repository's own CI runs the action on its fixtures: it must pass on a folder of good tiles and fail with a seam in it. Nobody outside has used it yet.
 
