@@ -38,8 +38,23 @@ class SetMode(unittest.TestCase):
 
     def test_missing_file_exit_2(self):
         rc, out, err = run("--set", fx("good.png"), fx("nope.png"))
-        self.assertEqual((rc, out), (2, ""))
+        self.assertEqual(rc, 2)
+        self.assertEqual(out, "%s: tiles (%s)\n" % (fx("good.png"), out.split("(")[1].split(")")[0]))
+        self.assertNotIn("SET", out)
         self.assertIn("cannot read", err)
+
+    def test_missing_file_first_prints_nothing(self):
+        rc, out, _ = run("--set", fx("nope.png"), fx("good.png"))
+        self.assertEqual((rc, out), (2, ""))
+
+    def test_missing_file_quiet_prints_nothing(self):
+        rc, out, _ = run("--set", fx("good.png"), fx("nope.png"), "--quiet")
+        self.assertEqual((rc, out), (2, ""))
+
+    def test_help_mentions_set(self):
+        rc, out, _ = run("--help")
+        self.assertEqual(rc, 0)
+        self.assertIn("--set MAP [MAP ...]", out)
 
     def test_unsupported_option_exit_2(self):
         rc, _, _ = run("--set", fx("good.png"), "--fix", "x.png")

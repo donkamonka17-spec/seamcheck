@@ -302,6 +302,11 @@ def explain_lines(name, good, seam, mx, interior, exact, lenient, alpha=False):
                "and --preview shows no line, try --lenient.")]
 
 
+def set_line(f, rc, axes):
+    return "%s: %s (%s)" % (f, "does not tile" if rc else "tiles",
+                            ", ".join(axes))
+
+
 def set_main(argv):
     """--set: run the ordinary check on each file and summarise. Nothing new
     is measured; every map gets exactly the single-image rule."""
@@ -333,6 +338,10 @@ def set_main(argv):
             except SystemExit as e:
                 rc = e.code
         if rc == 2:
+            if not a.quiet:
+                for g, grc, gaxes in results:
+                    print(set_line(g, grc, gaxes))
+                sys.stdout.flush()
             sys.stderr.write(err.getvalue())
             return 2
         axes = [l.split(": ")[0] + " " + l.rsplit("-> ", 1)[1]
@@ -343,8 +352,7 @@ def set_main(argv):
     first_bad = next((f for f, rc, _ in results if rc), None)
     if not a.quiet:
         for f, rc, axes in results:
-            print("%s: %s (%s)" % (f, "does not tile" if rc else "tiles",
-                                   ", ".join(axes)))
+            print(set_line(f, rc, axes))
         if len(set(sizes.values())) > 1:
             print("note: maps differ in size (%s); they will not line up "
                   "when tiled together" % ", ".join(
@@ -363,6 +371,11 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, allow_abbrev=False,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("image")
+    p.add_argument("--set", dest="set_maps", nargs="+", metavar="MAP",
+                   help="check several maps of one texture (base colour, "
+                        "roughness, ...) with the ordinary check, one line "
+                        "per map; use as: --set A.png B.png (takes --ratio, "
+                        "--exact, --lenient, --quiet only)")
     p.add_argument("--ratio", type=float, default=2.0,
                    help="seam may differ at most this many times more than "
                         "interior neighbours (default 2.0)")
