@@ -302,7 +302,64 @@ def explain_lines(name, good, seam, mx, interior, exact, lenient, alpha=False):
                "and --preview shows no line, try --lenient.")]
 
 
+def set_main(argv):
+    """--set: run the ordinary check on each file and summarise. Nothing new
+    is measured; every map gets exactly the single-image rule."""
+    import contextlib
+    import io
+    p = argparse.ArgumentParser(
+        prog="seamcheck --set", allow_abbrev=False,
+        description="Check several maps (e.g. base colour, roughness, height) "
+                    "one by one with the ordinary check and print one summary "
+                    "line per map and the first map that breaks the tile.")
+    p.add_argument("--set", dest="files", nargs="+", metavar="MAP", required=True,
+                   help="the image files to check, in the order to report them")
+    p.add_argument("--ratio", type=float, default=2.0)
+    p.add_argument("--exact", action="store_true")
+    p.add_argument("--lenient", action="store_true")
+    p.add_argument("--quiet", action="store_true",
+                   help="print only SET TILES or SET DOES NOT TILE")
+    a = p.parse_args(argv)
+    flags = ["--ratio", repr(a.ratio)]
+    flags += ["--exact"] if a.exact else []
+    flags += ["--lenient"] if a.lenient else []
+    results = []
+    sizes = {}
+    for f in a.files:
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            try:
+                rc = main([f] + flags)
+            except SystemExit as e:
+                rc = e.code
+        if rc == 2:
+            sys.stderr.write(err.getvalue())
+            return 2
+        axes = [l.split(": ")[0] + " " + l.rsplit("-> ", 1)[1]
+                for l in out.getvalue().splitlines() if "->" in l]
+        results.append((f, rc, axes))
+        with Image.open(f) as im:
+            sizes[f] = im.size
+    first_bad = next((f for f, rc, _ in results if rc), None)
+    if not a.quiet:
+        for f, rc, axes in results:
+            print("%s: %s (%s)" % (f, "does not tile" if rc else "tiles",
+                                   ", ".join(axes)))
+        if len(set(sizes.values())) > 1:
+            print("note: maps differ in size (%s); they will not line up "
+                  "when tiled together" % ", ".join(
+                      "%s %dx%d" % (f, *sizes[f]) for f in a.files))
+        else:
+            print("all %d maps are %dx%d" % ((len(a.files),) + sizes[a.files[0]]))
+        if first_bad:
+            print("first map that breaks the tile: %s" % first_bad)
+    print("SET DOES NOT TILE" if first_bad else "SET TILES")
+    return 1 if first_bad else 0
+
+
 def main(argv=None):
+    if "--set" in (sys.argv[1:] if argv is None else argv):
+        return set_main(sys.argv[1:] if argv is None else list(argv))
     p = argparse.ArgumentParser(description=__doc__, allow_abbrev=False,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("image")
