@@ -87,6 +87,13 @@ def main(argv=None):
     p.add_argument("--annotate-dir", metavar="DIR",
                    help="write an annotated PNG for each failing file into DIR")
     p.add_argument("--summary-file", help="also write a Markdown table here")
+    argv = list(sys.argv[1:] if argv is None else argv)
+    # argparse refuses a value that starts with "--" after a separate "--args";
+    # join the pair so that --args "--exact" works like --args=--exact.
+    for i, t in enumerate(argv):
+        if t == "--args" and i + 1 < len(argv):
+            argv[i:i + 2] = ["--args=" + argv[i + 1]]
+            break
     a = p.parse_args(argv)
     if not os.path.isdir(a.folder):
         print("check_folder: not a folder: %s" % a.folder, file=sys.stderr)

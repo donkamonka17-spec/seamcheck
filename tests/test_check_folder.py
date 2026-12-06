@@ -124,6 +124,11 @@ class T(unittest.TestCase):
             self.assertFalse(line.startswith("::"), line)
         self.assertNotIn("\n::error::PWN", out)
 
+    def test_args_with_space_before_dashed_value(self):
+        self.put("a.png", "good")
+        self.assertEqual(run(self.d, "--args", "--exact")[0], 1)
+        self.assertEqual(run("--args", "--ratio 3", self.d)[0], run(self.d, "--args=--ratio 3")[0])
+
     def test_args_pass_through(self):
         self.put("a.png", "good")
         self.assertEqual(run(self.d)[0], 0)
