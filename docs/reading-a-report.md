@@ -43,7 +43,7 @@ Limits: one seed, vertical stripes only, 12 small synthetic images. Not a rate.
 
 ## Sprite flagged because of hidden colour
 
-A sprite with a transparent background can fail an `left/right` or `top/bottom` colour line although nothing visible is wrong: the pixels with alpha 0 still store some RGB (often leftover noise), and seamcheck compares that stored colour. With `--explain`, if the failing edge pairs that differ are mostly fully transparent on both sides, you get a note saying so. It looks only at the two edge lines and is a guess. In our small synthetic study (20 images, two dirty sprites) both dirty sprites were false alarms with and without `--alpha`; the note has been tested on a few more synthetic sprites, not on real exported art. Fix it by clearing the colour where alpha is 0, then run again:
+A sprite with a transparent background can fail an `left/right` or `top/bottom` colour line although nothing visible is wrong: the pixels with alpha 0 still store some RGB (often leftover noise), and seamcheck compares that stored colour. With `--explain`, if the failing edge pairs that differ are mostly fully transparent on both sides, you get a note saying so. The note also appears under `--exact`. If it still fails after clearing, the visible part of the edge is also seamed. It looks only at the two edge lines and is a guess. In our small synthetic study (20 images, two dirty sprites) both dirty sprites were false alarms with and without `--alpha`; the note has been tested on a few more synthetic sprites, not on real exported art. Fix it by clearing the colour where alpha is 0, then run again:
 
 ```python
 from PIL import Image
