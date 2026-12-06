@@ -1,4 +1,4 @@
-import io, os, subprocess, sys, tempfile, unittest, contextlib
+import io, os, struct, subprocess, sys, tempfile, unittest, contextlib, zlib
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, ROOT)
@@ -75,6 +75,34 @@ class T(unittest.TestCase):
             p = os.path.join(d, "s.png")
             Image.new("I;16", (8, 8)).save(p)
             self.assertEqual(run(p)[0], 2)
+    def test_16bit_rgb_is_converted_and_judged(self):
+        # Pins current behaviour: 16-bit RGB PNG is read, downconverted to
+        # 8 bits and judged (not refused like 16-bit grayscale).
+        with tempfile.TemporaryDirectory() as d:
+            flat = os.path.join(d, "flat16.png")
+            seam = os.path.join(d, "seam16.png")
+            # Hand-write real 16-bit RGB PNGs (colour type 2, depth 16).
+            def png16(path, left, right):
+                rows = b""
+                for y in range(16):
+                    rows += b"\x00"
+                    for x in range(16):
+                        v = right if x >= 8 else left
+                        rows += struct.pack(">HHH", v, v, v)
+                def chunk(t, data):
+                    c = struct.pack(">I", len(data)) + t + data
+                    return c + struct.pack(">I", zlib.crc32(t + data))
+                with open(path, "wb") as f:
+                    f.write(b"\x89PNG\r\n\x1a\n"
+                            + chunk(b"IHDR", struct.pack(">IIBBBBB", 16, 16, 16, 2, 0, 0, 0))
+                            + chunk(b"IDAT", zlib.compress(rows))
+                            + chunk(b"IEND", b""))
+            png16(flat, 1000, 1000)
+            png16(seam, 0, 65535)
+            with Image.open(flat) as im:
+                self.assertEqual(im.mode, "RGB")
+            self.assertEqual(run(flat)[0], 0)
+            self.assertEqual(run(seam)[0], 1)
     def test_decompression_bomb_exits_2(self):
         old = Image.MAX_IMAGE_PIXELS
         Image.MAX_IMAGE_PIXELS = 100
