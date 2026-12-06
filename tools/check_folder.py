@@ -125,7 +125,9 @@ def main(argv=None):
         except SystemExit as e:  # bad option text from argparse
             rc = 2 if e.code in (None, 2) else int(e.code)
         lines = [l for l in out.getvalue().splitlines() if "->" in l]
-        detail = "; ".join(l.split(": ", 1)[1] if ": " in l else l for l in lines)
+        # colour lines keep only their numbers; --alpha lines keep their label
+        detail = "; ".join(l if l.startswith("alpha ") else
+                           l.split(": ", 1)[1] if ": " in l else l for l in lines)
         if rc == 0:
             status = "OK"
         elif rc == 1:

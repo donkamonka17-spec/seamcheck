@@ -41,6 +41,23 @@ def load(path):
         return None
 
 
+def load_alpha(path):
+    """The alpha channel of the image as an "L" image, or None if the file has
+    none (RGBA, LA, PA, palette or RGB with transparency all count)."""
+    try:
+        with Image.open(path) as im:
+            has = (im.mode in ("RGBA", "LA", "PA", "RGBa", "La")
+                   or "transparency" in im.info)
+            if not has:
+                return None
+            a = im.convert("RGBA").getchannel("A")
+            a.load()
+            return a
+    except (OSError, ValueError, Image.DecompressionBombError) as e:
+        print("seamcheck: cannot read %s: %s" % (path, e), file=sys.stderr)
+        return None
+
+
 BAND_PIXELS = 1 << 20  # pixels per band when comparing, keeps copies small
 
 
@@ -63,7 +80,7 @@ def diff_histogram(im, box_a, box_b):
 def diffs(hist):
     """Mean and max absolute channel difference from a diff histogram."""
     st = ImageStat.Stat(hist)
-    mean = sum(st.mean) / 3.0
+    mean = sum(st.mean) / float(len(st.mean))  # 3 channels, or 1 for alpha
     mx = max(hi for _, hi in st.extrema)
     return mean, mx
 
@@ -224,9 +241,16 @@ def same_file(a, b):
         return os.path.abspath(a) == os.path.abspath(b)
 
 
-def explain_lines(name, good, seam, mx, interior, exact, lenient):
+def explain_lines(name, good, seam, mx, interior, exact, lenient, alpha=False):
     """Plain-language lines for one axis result (no '->', so tools that pick
     result lines by that marker never see them)."""
+    if alpha and not good:
+        return ["The transparency (alpha) at the two edges that touch when "
+                "the image repeats differs more than it does inside the "
+                "image (seam mean %.2f, interior mean %.2f), so a visible "
+                "edge or gap will probably show when tiled." % (seam, interior),
+                "Next: make the alpha of the first and last column (row) "
+                "match. --fix does not repair alpha."]
     if exact:
         if good:
             return ["The first and last %s edges are identical, as --exact requires."
@@ -287,6 +311,15 @@ def main(argv=None):
                         "what the numbers mean and a suggested next step. "
                         "The result lines and exit codes are unchanged. "
                         "Cannot be combined with --quiet")
+    p.add_argument("--alpha", action="store_true",
+                   help="opt in: for an image with an alpha channel, also "
+                        "compare the alpha across the wrap-around edges with "
+                        "the same rule (and --exact / --lenient / --ratio) and "
+                        "print 'alpha left/right' and 'alpha top/bottom' "
+                        "lines; a seam there makes the verdict DOES NOT TILE. "
+                        "An image without alpha is checked as before and a "
+                        "note goes to stderr. Colour is still compared as RGB "
+                        "(transparent pixels keep their stored colour)")
     a = p.parse_args(argv)
     if not 0 < a.ratio < float("inf"):
         p.error("--ratio must be a number above 0")
@@ -322,15 +355,26 @@ def main(argv=None):
         except OSError as e:
             print("seamcheck: cannot write %s: %s" % (a.fix, e), file=sys.stderr)
             return 2
+    alpha_im = None
+    if a.alpha:
+        alpha_im = load_alpha(a.image)
+        if alpha_im is None:
+            print("seamcheck: --alpha: %s has no alpha channel, so alpha was "
+                  "not checked" % a.image, file=sys.stderr)
     ok = True
     bad_axes = set()
-    for axis, name in (("x", "left/right"), ("y", "top/bottom")):
-        seam, mx, interior = axis_report(im, axis)
+    jobs = [(im, axis, name, False) for axis, name in
+            (("x", "left/right"), ("y", "top/bottom"))]
+    if alpha_im is not None:
+        jobs += [(alpha_im, axis, "alpha " + name, True) for axis, name in
+                 (("x", "left/right"), ("y", "top/bottom"))]
+    for img, axis, name, is_alpha in jobs:
+        seam, mx, interior = axis_report(img, axis)
         if a.exact:
             good = mx == 0
             note = "edges identical" if good else "edges differ"
         else:
-            ref = step_mean(im, axis) if a.lenient else interior
+            ref = step_mean(img, axis) if a.lenient else interior
             limit = max(a.ratio * ref, LOW_FLOOR)
             good = seam <= limit
             note = "limit %.2f" % limit
@@ -341,7 +385,7 @@ def main(argv=None):
                   % (name, seam, mx, interior, note, "ok" if good else "SEAM"))
         if a.explain:
             for line in explain_lines(name, good, seam, mx, interior,
-                                      a.exact, a.lenient):
+                                      a.exact, a.lenient, is_alpha):
                 print("  " + line)
         ok = ok and good
         if not good:

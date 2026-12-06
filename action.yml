@@ -8,7 +8,7 @@ inputs:
     description: Globs (one per line) of paths, relative to the folder, to skip.
     default: ""
   args:
-    description: Extra seamcheck options as one string, for example "--ratio 1.5" or "--exact".
+    description: Extra seamcheck options as one string, for example "--ratio 1.5", "--exact" or "--alpha".
     default: ""
   annotate-dir:
     description: Optional folder; when set, an annotated PNG is written there for each failing texture. Off by default.

@@ -1,6 +1,6 @@
 """pre-commit entry point: run seamcheck on every file given on the command line.
 
-    seamcheck-hook [--ratio R] [--exact] FILE [FILE ...]
+    seamcheck-hook [--ratio R] [--exact] [--alpha] FILE [FILE ...]
 
 Prints seamcheck's output for each file, headed by its name. Exit code: 1 if
 any file has a seam, else 2 if any file could not be checked, else 0.
@@ -16,6 +16,7 @@ def main(argv=None):
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--ratio", type=float)
     p.add_argument("--exact", action="store_true")
+    p.add_argument("--alpha", action="store_true")
     p.add_argument("files", nargs="+")
     a = p.parse_args(argv)
     opts = []
@@ -23,6 +24,8 @@ def main(argv=None):
         opts += ["--ratio", repr(a.ratio)]
     if a.exact:
         opts.append("--exact")
+    if a.alpha:
+        opts.append("--alpha")
     seams = errors = 0
     for f in a.files:
         print("== %s" % f)
