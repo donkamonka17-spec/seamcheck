@@ -41,6 +41,30 @@ Option: `--lenient` compares the seam with the mean of the interior differences 
 
 Limits: one seed, vertical stripes only, 12 small synthetic images. Not a rate.
 
+## Fine repeating patterns can trigger a false SEAM in default mode
+
+On three 128 x 128 grey synthetic images (simulated) that tile exactly (a fine grid of period 4, hairline stripes of period 8, and a checker of 8 px cells, all wrapping around), the default check said DOES NOT TILE on every one. `--exact` also flagged them (it flags any image whose first and last column differ, and these are periodic, not edge-duplicated). `--lenient` flagged none, but it can miss weak edge seams (see the section above and ground-truth.md). Three images, one size: a count, not a rate, and it adds to the "1 of 12" figure above rather than replacing it.
+
+Cause, in plain words: the interior mean averages over every pair of neighbouring pixels, and on a grid or stripe pattern most neighbours are identical (difference 0), which drags the average down. The wrap step of a true tile is a normal full step of the pattern, so it comes out about twice the interior mean, over the limit. The first grid line below shows it (seam 168.75, interior 83.71, limit 167.42).
+
+To reproduce (needs Pillow; run in an empty folder, with seamcheck.py given by its path):
+
+```python
+from PIL import Image
+N = 128
+def save(name, f):
+    im = Image.new("L", (N, N))
+    im.putdata([f(x, y) for y in range(N) for x in range(N)])
+    im.save(name)
+save("grid.png",    lambda x, y: 255 if x % 4 == 0 or y % 4 == 0 else 30)
+save("stripes.png", lambda x, y: 255 if x % 8 == 0 else 20)
+save("checker.png", lambda x, y: 235 if (x // 8 + y // 8) % 2 else 25)
+```
+
+Then `python3 seamcheck.py grid.png` (and `stripes.png`, `checker.png`, with and without `--exact` / `--lenient`). Verified on this repo: default exit 1 and `--exact` exit 1 on all three, `--lenient` exit 0 on all three.
+
+What to do: if your texture is a fine, regular, high-contrast pattern, do not trust the default fail by itself. Look at the image with `--preview` (a true tile shows no line) and try `--annotate` to see where the check thinks the seam is. If the image looks right, `--lenient` is the option for such patterns, knowing the tradeoff: a pass is weaker evidence, because it can miss a real, weak edge seam, so look at the picture too.
+
 ## Sprite flagged because of hidden colour
 
 A sprite with a transparent background can fail an `left/right` or `top/bottom` colour line although nothing visible is wrong: the pixels with alpha 0 still store some RGB (often leftover noise), and seamcheck compares that stored colour. With `--explain`, if the failing edge pairs that differ are mostly fully transparent on both sides, you get a note saying so. The note also appears under `--exact`. If it still fails after clearing, the visible part of the edge is also seamed. It looks only at the two edge lines and is a guess. In our small synthetic study (20 images, two dirty sprites) both dirty sprites were false alarms with and without `--alpha`; the note has been tested on a few more synthetic sprites, not on real exported art. Fix it by clearing the colour where alpha is 0, then run again:
