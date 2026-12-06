@@ -224,6 +224,32 @@ def same_file(a, b):
         return os.path.abspath(a) == os.path.abspath(b)
 
 
+def explain_lines(name, good, seam, mx, interior, exact, lenient):
+    """Plain-language lines for one axis result (no '->', so tools that pick
+    result lines by that marker never see them)."""
+    if exact:
+        if good:
+            return ["The first and last %s edges are identical, as --exact requires."
+                    % name]
+        return ["The edges that touch when the image repeats differ (largest "
+                "difference %d of 255); --exact needs them identical." % mx,
+                "Next: make the first and last column (row) equal, or drop "
+                "--exact if near-matching edges are enough."]
+    first = ("Seam mean %.2f is the average difference across the join; "
+             "interior mean %.2f is the average step between ordinary "
+             "neighbours. The seam passes if it is within the limit."
+             % (seam, interior))
+    if good:
+        return [first, "This join is no bigger than the texture's own steps. "
+                "Next: look at --preview once; a visible line there means the "
+                "check missed it."]
+    return [first, "The join is a bigger jump than the texture makes "
+            "elsewhere, so a line will probably show when tiled.",
+            "Next: look at --preview, then try --fix FILE for a quick repair"
+            + ("." if lenient else "; if the texture is fine regular stripes "
+               "and --preview shows no line, try --lenient.")]
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, allow_abbrev=False,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -255,9 +281,16 @@ def main(argv=None):
                    help="print only the verdict line (TILES or DOES NOT TILE) "
                         "on stdout; errors still go to stderr, exit codes "
                         "are unchanged")
+    p.add_argument("--explain", action="store_true",
+                   help="after each result line, add plain-language lines on "
+                        "what the numbers mean and a suggested next step. "
+                        "The result lines and exit codes are unchanged. "
+                        "Cannot be combined with --quiet")
     a = p.parse_args(argv)
     if not 0 < a.ratio < float("inf"):
         p.error("--ratio must be a number above 0")
+    if a.explain and a.quiet:
+        p.error("--explain cannot be combined with --quiet")
     if a.lenient and a.exact:
         p.error("--lenient cannot be combined with --exact")
     paths = [("image", a.image)]
@@ -305,6 +338,10 @@ def main(argv=None):
         if not a.quiet:
             print("%s: seam mean %.2f max %d, interior mean %.2f, %s -> %s"
                   % (name, seam, mx, interior, note, "ok" if good else "SEAM"))
+        if a.explain:
+            for line in explain_lines(name, good, seam, mx, interior,
+                                      a.exact, a.lenient):
+                print("  " + line)
         ok = ok and good
         if not good:
             bad_axes.add(axis)
