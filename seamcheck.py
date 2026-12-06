@@ -240,8 +240,9 @@ def explain_lines(name, good, seam, mx, interior, exact, lenient):
              "neighbours. The seam passes if it is within the limit."
              % (seam, interior))
     if good:
-        return [first, "This join is no bigger than the texture's own steps. "
-                "Next: look at --preview once; a visible line there means the "
+        return [first, "This join is within the limit (ratio x interior "
+                "mean). Rule of thumb only: a one-pixel seam can pass. Next: "
+                "look at --preview once; a visible line there means the "
                 "check missed it."]
     return [first, "The join is a bigger jump than the texture makes "
             "elsewhere, so a line will probably show when tiled.",

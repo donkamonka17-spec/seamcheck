@@ -13,7 +13,7 @@ This is a reading aid for the default settings. It is not a claim that the check
 - limit = max(ratio x interior mean, 2.0); the seam passes if it is at or below the limit. The default ratio is 2.0 (README, "Options"). The 2.0 is a floor: on smooth images ratio x interior is tiny, so the limit shows as "limit 2.00" (in the README example 2.0 x 0.67 = 1.34, so the floor applies). STUDY rows at the floor: three-03 (both directions), three-04 top/bottom, wrad-16 left/right.
 - Two lines are printed, left/right and top/bottom. Either failing means DOES NOT TILE. Exit code 0 tiles, 1 does not, 2 could not run (README).
 
-`--explain` prints this reading under each line, for the numbers of that run (see the README).
+`--explain` prints this reading under each line, for the numbers of that run (see the README). The folder tool and the Action drop those lines, so `--explain` there does nothing visible.
 
 ## Ship or fix
 

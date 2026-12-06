@@ -44,6 +44,9 @@ class Explain(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertIn("--preview", out)
         self.assertNotIn("--fix", out)
+        self.assertIn("within the limit", out)
+        self.assertIn("one-pixel", out)
+        self.assertNotIn("own steps", out)
 
     def test_exact_wording(self):
         rc, out, _ = run(fx("bad.png"), "--explain", "--exact")
