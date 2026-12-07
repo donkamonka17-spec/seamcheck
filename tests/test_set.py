@@ -5,6 +5,25 @@ sys.path.insert(0, ROOT)
 import seamcheck
 
 
+# Python 3.14 argparse adds ANSI colour when FORCE_COLOR is set (NO_COLOR wins over it),
+# which breaks the help/usage assertions below. Test-only; works on every Python.
+_COLOR_VARS = ("FORCE_COLOR", "PYTHON_COLORS", "NO_COLOR")
+_saved_env = {}
+
+
+def setUpModule():
+    for k in _COLOR_VARS:
+        _saved_env[k] = os.environ.pop(k, None)
+    os.environ["NO_COLOR"] = "1"
+
+
+def tearDownModule():
+    for k, v in _saved_env.items():
+        os.environ.pop(k, None)
+        if v is not None:
+            os.environ[k] = v
+
+
 def run(*args):
     out, err = io.StringIO(), io.StringIO()
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
