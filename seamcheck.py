@@ -10,6 +10,7 @@ Exit code: 0 tiles, 1 does not tile, 2 cannot run (bad file, bad option).
 """
 import argparse
 import os
+import stat
 import sys
 
 from PIL import Image, ImageChops, ImageStat
@@ -17,7 +18,22 @@ from PIL import Image, ImageChops, ImageStat
 LOW_FLOOR = 2.0  # mean differences below this (0..255) always count as fine
 
 
+def not_regular(path):
+    """True if path exists and is neither a regular file nor a directory
+    (FIFO, device, socket; a link is followed). Such a file is never opened,
+    since opening a FIFO or reading an endless device does not return."""
+    try:
+        m = os.stat(path).st_mode
+    except (OSError, ValueError):
+        return False
+    return not stat.S_ISREG(m) and not stat.S_ISDIR(m)
+
+
 def load(path):
+    if not_regular(path):
+        print("seamcheck: %s: error: not a regular file (FIFO, device or "
+              "similar); refused" % path, file=sys.stderr)
+        return None
     try:
         im = Image.open(path)
         try:

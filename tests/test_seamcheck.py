@@ -384,5 +384,56 @@ class Memory(unittest.TestCase):
             self.assertEqual(im.mode, "RGB")
             self.assertEqual(im.getpixel((0, 0)), Image.open(p).getpixel((0, 0)))
 
+    def _fx(self, n):
+        return os.path.join(ROOT, "fixtures", n)
+
+    def _cli(self, *args, timeout=10):
+        try:
+            r = subprocess.run([sys.executable, "-I", os.path.join(ROOT, "seamcheck.py")]
+                               + list(args), capture_output=True, text=True,
+                               timeout=timeout, stdin=subprocess.DEVNULL)
+        except subprocess.TimeoutExpired:
+            self.fail("hung on %s" % list(args))
+        return r
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "needs FIFOs")
+    def test_fifo_input_is_refused_not_hung(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = os.path.join(d, "p.png")
+            os.mkfifo(f)
+            r = self._cli(f)
+            self.assertEqual(r.returncode, 2)
+            self.assertEqual(r.stdout, "")
+            self.assertEqual(len(r.stderr.strip().splitlines()), 1)
+            self.assertIn("not a regular file", r.stderr)
+
+    @unittest.skipUnless(os.path.exists(os.devnull), "needs a device")
+    def test_device_input_is_refused(self):
+        r = self._cli(os.devnull)
+        self.assertEqual(r.returncode, 2)
+        self.assertEqual(len(r.stderr.strip().splitlines()), 1)
+        self.assertIn("not a regular file", r.stderr)
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "needs FIFOs")
+    def test_fifo_in_set_is_refused_not_hung(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = os.path.join(d, "p.png")
+            os.mkfifo(f)
+            r = self._cli("--set", self._fx("good.png"), f)
+            self.assertEqual(r.returncode, 2)
+            self.assertIn("not a regular file", r.stderr)
+
+    @unittest.skipUnless(hasattr(os, "symlink"), "needs symlinks")
+    def test_symlink_to_regular_file_still_works(self):
+        with tempfile.TemporaryDirectory() as d:
+            for name, want in (("good.png", 0), ("bad.png", 1)):
+                l = os.path.join(d, "l_" + name)
+                try:
+                    os.symlink(self._fx(name), l)
+                except OSError:
+                    self.skipTest("cannot symlink")
+                self.assertEqual(self._cli(l).returncode, want)
+                self.assertEqual(self._cli(l).stdout, self._cli(self._fx(name)).stdout)
+
 if __name__ == "__main__":
     unittest.main()
