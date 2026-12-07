@@ -253,5 +253,48 @@ class T(unittest.TestCase):
         self.assertEqual(len(made), 1)
         self.assertLessEqual(len(made[0].encode("utf-8")), 255)
 
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "needs FIFOs")
+    def test_fifo_named_png_is_reported_not_hung(self):
+        import subprocess
+        self.put("a.png", "good")
+        os.mkfifo(os.path.join(self.d, "f.png"))
+        try:
+            r = subprocess.run([sys.executable, "-I", os.path.join(ROOT, "tools", "check_folder.py"), self.d],
+                               capture_output=True, text=True, timeout=30)
+        except subprocess.TimeoutExpired:
+            self.fail("check_folder hung on a FIFO named .png")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("f.png  ERROR  not a regular file, skipped", r.stdout)
+        self.assertIn("2 checked, 0 with a seam, 1 could not be checked", r.stdout)
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "needs FIFOs")
+    def test_fifo_alone_is_not_no_png_found(self):
+        os.mkfifo(os.path.join(self.d, "f.png"))
+        rc, out, err = run(self.d, "--exclude", "nomatch")
+        self.assertEqual(rc, 2)
+        self.assertIn("not a regular file", out)
+
+    @unittest.skipUnless(hasattr(os, "symlink"), "needs symlinks")
+    def test_summary_file_naming_an_input_is_refused(self):
+        self.put("a.png", "good")
+        p = os.path.join(self.d, "a.png")
+        before = open(p, "rb").read()
+        rc, out, err = run(self.d, "--summary-file", p)
+        self.assertEqual(rc, 2)
+        self.assertEqual(len(err.strip().splitlines()), 1)
+        self.assertEqual(open(p, "rb").read(), before)
+        link = os.path.join(self.d, "sub", "l.md")
+        os.symlink(p, link)
+        self.assertEqual(run(self.d, "--summary-file", link)[0], 2)
+        self.assertEqual(open(p, "rb").read(), before)
+
+    def test_summary_file_elsewhere_still_appends(self):
+        self.put("a.png", "good")
+        s = os.path.join(tempfile.mkdtemp(), "s.md")
+        self.addCleanup(shutil.rmtree, os.path.dirname(s))
+        self.assertEqual(run(self.d, "--summary-file", s)[0], 0)
+        self.assertIn("1 checked", open(s).read())
+
+
 if __name__ == "__main__":
     unittest.main()

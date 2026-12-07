@@ -18,6 +18,7 @@ import hashlib
 import io
 import os
 import shlex
+import stat
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -25,7 +26,7 @@ sys.path.insert(0, os.path.dirname(HERE))
 import seamcheck  # noqa: E402
 
 
-def find_pngs(root, excludes, unreadable=None):
+def find_pngs(root, excludes, unreadable=None, special=None):
     found = []
     walk_error = (lambda e: unreadable.append(e.filename)) if unreadable is not None else None
     for dirpath, dirs, files in os.walk(root, onerror=walk_error):
@@ -39,6 +40,14 @@ def find_pngs(root, excludes, unreadable=None):
             rel = os.path.relpath(path, root).replace(os.sep, "/")
             if any(fnmatch.fnmatch(rel, g) for g in excludes):
                 continue
+            if special is not None:
+                try:
+                    regular = stat.S_ISREG(os.stat(path).st_mode)
+                except OSError:
+                    regular = True  # dangling link and the like: seamcheck reports it
+                if not regular:  # a FIFO or device would block the read forever
+                    special.append((rel, path))
+                    continue
             found.append((rel, path))
     return found
 
@@ -115,7 +124,18 @@ def main(argv=None):
             print("check_folder: %s is not allowed here" % x, file=sys.stderr)
             return 2
     unreadable = []
-    pngs = find_pngs(a.folder, a.exclude, unreadable)
+    special = []
+    pngs = find_pngs(a.folder, a.exclude, unreadable, special)
+    if a.summary_file:
+        # the summary is appended to: never to a file this run is checking
+        for _, q in pngs + special:
+            try:
+                same = os.path.samefile(q, a.summary_file)
+            except OSError:
+                same = False
+            if same:
+                print("check_folder: --summary-file is an input file: %s" % a.summary_file, file=sys.stderr)
+                return 2
     if a.annotate_dir is not None:
         adir = os.path.realpath(a.annotate_dir)
         if os.path.exists(adir) and not os.path.isdir(adir):
@@ -125,17 +145,21 @@ def main(argv=None):
         pngs = [(r, q) for r, q in pngs
                 if os.path.dirname(os.path.realpath(q)) != adir]
     taken = set()
-    if not pngs:
+    if not pngs and not special:
         print("check_folder: no PNG files found under %s" % a.folder, file=sys.stderr)
         return 2
     seams = 0
-    errors = len(unreadable)
+    errors = len(unreadable) + len(special)
     rows = []
     for d in unreadable:
         d = os.path.relpath(d, a.folder).replace(os.sep, "/")
         print("::error file=%s::%s" % (plain(esc(d, True)), "folder cannot be read"))
         print("%s  ERROR  folder cannot be read" % plain(d))
         rows.append((plain(d), "ERROR", "folder cannot be read"))
+    for rel, _ in special:
+        print("::error file=%s::%s" % (plain(esc(rel, True)), "not a regular file, skipped"))
+        print("%s  ERROR  not a regular file, skipped" % plain(rel))
+        rows.append((plain(rel), "ERROR", "not a regular file, skipped"))
     for rel, path in pngs:
         out, err = io.StringIO(), io.StringIO()
         try:
@@ -171,14 +195,14 @@ def main(argv=None):
             print("::error file=%s::%s" % (plain(esc(rel, True)), plain(esc(detail))))
         print("%s  %s  %s" % (plain(rel), status, plain(detail)))
         rows.append((plain(rel), status, plain(detail)))
-    print("%d checked, %d with a seam, %d could not be checked" % (len(pngs), seams, errors))
+    print("%d checked, %d with a seam, %d could not be checked" % (len(pngs) + len(special), seams, errors))
     if a.summary_file:
         try:
             with open(a.summary_file, "a") as f:
                 f.write("| file | result | numbers |\n|---|---|---|\n")
                 for rel, st, d in rows:
                     f.write("| `%s` | %s | %s |\n" % (rel.replace("|", "\\|"), st, d.replace("|", "\\|")))
-                f.write("\n%d checked, %d with a seam, %d could not be checked\n" % (len(pngs), seams, errors))
+                f.write("\n%d checked, %d with a seam, %d could not be checked\n" % (len(pngs) + len(special), seams, errors))
         except OSError as e:
             # The folder verdict stays the exit code: a summary that cannot be written must not look like a seam.
             print("check_folder: cannot write summary file %s: %s" % (plain(a.summary_file), e.strerror or e), file=sys.stderr)
