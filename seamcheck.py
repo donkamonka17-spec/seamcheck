@@ -29,32 +29,54 @@ def not_regular(path):
     return not stat.S_ISREG(m) and not stat.S_ISDIR(m)
 
 
+def png_16bit(path):
+    """True if the file is a PNG stored with 16 bits per channel (read from
+    the IHDR chunk; Pillow reports 16-bit RGB, RGBA and LA as 8-bit modes)."""
+    try:
+        with open(path, "rb") as f:
+            head = f.read(26)
+    except OSError:
+        return False
+    return head[:8] == b"\x89PNG\r\n\x1a\n" and head[12:16] == b"IHDR" \
+        and head[24] == 16
+
+
 def load(path):
     if not_regular(path):
         print("seamcheck: %s: error: not a regular file (FIFO, device or "
               "similar); refused" % path, file=sys.stderr)
         return None
     try:
-        im = Image.open(path)
-        try:
-            if im.mode in ("I", "I;16", "I;16L", "I;16B", "I;16N", "F"):
-                print("seamcheck: %s has more than 8 bits per channel, "
-                      "which is not supported" % path, file=sys.stderr)
-                im.close()
-                return None
-            if im.mode == "RGB":
-                im.load()  # already RGB: keep the decoded pixels, no copy
-                return im
-            conv = im.convert("RGB")
-            conv.load()
-            im.close()
-            return conv
-        except BaseException:
-            im.close()
-            raise
+        import warnings
+        with warnings.catch_warnings():
+            # Palette PNG with a transparency table: Pillow warns on load.
+            warnings.filterwarnings(
+                "ignore", message="Palette images with Transparency",
+                category=UserWarning)
+            return _load(path)
     except (OSError, ValueError, Image.DecompressionBombError) as e:
         print("seamcheck: cannot read %s: %s" % (path, e), file=sys.stderr)
         return None
+
+
+def _load(path):
+    im = Image.open(path)
+    try:
+        if im.mode in ("I", "I;16", "I;16L", "I;16B", "I;16N", "F"):
+            print("seamcheck: %s has more than 8 bits per channel, "
+                  "which is not supported" % path, file=sys.stderr)
+            im.close()
+            return None
+        if im.mode == "RGB":
+            im.load()  # already RGB: keep the decoded pixels, no copy
+            return im
+        conv = im.convert("RGB")
+        conv.load()
+        im.close()
+        return conv
+    except BaseException:
+        im.close()
+        raise
 
 
 def load_alpha(path):
@@ -66,7 +88,12 @@ def load_alpha(path):
                    or "transparency" in im.info)
             if not has:
                 return None
-            a = im.convert("RGBA").getchannel("A")
+            import warnings
+            with warnings.catch_warnings():
+                warnings.filterwarnings(
+                    "ignore", message="Palette images with Transparency",
+                    category=UserWarning)
+                a = im.convert("RGBA").getchannel("A")
             a.load()
             return a
     except (OSError, ValueError, Image.DecompressionBombError) as e:
@@ -462,6 +489,11 @@ def main(argv=None):
     if w < 3 or h < 3:
         print("seamcheck: image must be at least 3x3", file=sys.stderr)
         return 2
+    deep = png_16bit(a.image)
+    if deep and not a.quiet:
+        print("seamcheck: note: %s has 16 bits per channel; it was converted "
+              "to 8 bits before comparing, so differences below 8-bit "
+              "resolution are not seen" % a.image, file=sys.stderr)
     if a.preview is not None:
         try:
             half_offset(im).save(a.preview, format="PNG")
@@ -492,6 +524,8 @@ def main(argv=None):
         if a.exact:
             good = mx == 0
             note = "edges identical" if good else "edges differ"
+            if deep:
+                note += " after 8-bit conversion"
         else:
             ref = step_mean(img, axis) if a.lenient else interior
             limit = max(a.ratio * ref, LOW_FLOOR)
