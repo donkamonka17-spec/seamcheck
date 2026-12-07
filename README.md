@@ -75,7 +75,7 @@ How-to: [Check whether a texture tiles seamlessly](docs/check-texture-tiles.md).
 | `tools/check_folder.py FOLDER` | no seam, all checked: `1 checked, 0 with a seam, 0 could not be checked` | at least one seam: `2 checked, 1 with a seam, 0 could not be checked` | no seam but something could not be checked: `1 checked, 0 with a seam, 1 could not be checked` |
 | pre-commit hook | every file tiles | any file has a seam (`DOES NOT TILE`) | no seam, but a file could not be read (`seamcheck: cannot read ...`) |
 
-A seam takes priority over an unreadable file (1 before 2) in the folder tool and the hook.
+A seam takes priority over an unreadable file (1 before 2) in the folder tool and the hook. In the folder tool a subfolder that cannot be read counts as one that could not be checked (an `ERROR` line, exit 2 if no seam), and `-h` or `--help` in `--args` is refused (exit 2).
 
 ## What it does not tell you
 

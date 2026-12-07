@@ -66,6 +66,26 @@ class T(unittest.TestCase):
             self.assertEqual(rc, 2, opt)
             self.assertIn("not allowed", err)
 
+    def test_help_in_args_refused(self):
+        self.put("a.png", "bad")
+        for opt in ("-h", "--help", "--ratio 2 -h", "-h --exact"):
+            rc, out, err = run(self.d, "--args=" + opt)
+            self.assertEqual(rc, 2, opt)
+            self.assertNotIn("OK", out)
+            self.assertEqual(len(err.strip().splitlines()), 1, opt)
+
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root reads everything")
+    def test_unreadable_subfolder_is_reported(self):
+        self.put("a.png", "good")
+        os.makedirs(os.path.join(self.d, "locked"))
+        self.put("locked/b.png", "bad")
+        os.chmod(os.path.join(self.d, "locked"), 0)
+        self.addCleanup(os.chmod, os.path.join(self.d, "locked"), 0o755)
+        rc, out, err = run(self.d)
+        self.assertEqual(rc, 2)
+        self.assertIn("1 checked, 0 with a seam, 1 could not be checked", out)
+        self.assertIn("locked", out)
+
     def test_abbreviations_of_fix_and_preview_refused(self):
         self.put("a.png", "good")
         for opt in ("--fi o.png", "--pre o.png", "--prev=o.png", "--fix"):

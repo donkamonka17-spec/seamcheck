@@ -24,9 +24,10 @@ sys.path.insert(0, os.path.dirname(HERE))
 import seamcheck  # noqa: E402
 
 
-def find_pngs(root, excludes):
+def find_pngs(root, excludes, unreadable=None):
     found = []
-    for dirpath, dirs, files in os.walk(root):
+    walk_error = (lambda e: unreadable.append(e.filename)) if unreadable is not None else None
+    for dirpath, dirs, files in os.walk(root, onerror=walk_error):
         dirs[:] = sorted(d for d in dirs if d != ".git")
         for name in sorted(files):
             if not name.lower().endswith(".png"):
@@ -97,12 +98,16 @@ def main(argv=None):
         return 2
     for x in extra:
         name = x.split("=", 1)[0]
+        if name == "--help" or (name.startswith("-h") and not name.startswith("--")):
+            print("check_folder: %s is not allowed here" % x, file=sys.stderr)
+            return 2
         # argparse accepts abbreviations such as --fi, so refuse every prefix
         if name.startswith("--") and len(name) >= 3 and any(
                 w.startswith(name) for w in ("--fix", "--preview", "--annotate", "--quiet")):
             print("check_folder: %s is not allowed here" % x, file=sys.stderr)
             return 2
-    pngs = find_pngs(a.folder, a.exclude)
+    unreadable = []
+    pngs = find_pngs(a.folder, a.exclude, unreadable)
     if a.annotate_dir is not None:
         adir = os.path.realpath(a.annotate_dir)
         if os.path.exists(adir) and not os.path.isdir(adir):
@@ -115,8 +120,14 @@ def main(argv=None):
     if not pngs:
         print("check_folder: no PNG files found under %s" % a.folder, file=sys.stderr)
         return 2
-    seams = errors = 0
+    seams = 0
+    errors = len(unreadable)
     rows = []
+    for d in unreadable:
+        d = os.path.relpath(d, a.folder).replace(os.sep, "/")
+        print("::error file=%s::%s" % (plain(esc(d, True)), "folder cannot be read"))
+        print("%s  ERROR  folder cannot be read" % plain(d))
+        rows.append((plain(d), "ERROR", "folder cannot be read"))
     for rel, path in pngs:
         out, err = io.StringIO(), io.StringIO()
         try:
