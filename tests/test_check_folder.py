@@ -295,6 +295,17 @@ class T(unittest.TestCase):
         self.assertEqual(run(self.d, "--summary-file", s)[0], 0)
         self.assertIn("1 checked", open(s).read())
 
+    def test_ascii_stdout_non_ascii_path_is_escaped(self):
+        # no -I: it would ignore PYTHONIOENCODING
+        import subprocess
+        self.put("caf\u00e9.png", "bad")
+        env = dict(os.environ, PYTHONIOENCODING="ascii", PYTHONDONTWRITEBYTECODE="1")
+        r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "check_folder.py"), self.d],
+                           capture_output=True, env=env, timeout=60)
+        self.assertNotIn(b"Traceback", r.stderr)
+        self.assertEqual(r.returncode, 1, r.stderr)
+        self.assertIn(b"caf\\xe9.png", r.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

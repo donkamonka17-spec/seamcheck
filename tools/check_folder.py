@@ -210,4 +210,9 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    for _s in (sys.stdout, sys.stderr):  # a forced-ASCII stream: escape, do not traceback
+        try:
+            _s.reconfigure(errors="backslashreplace")
+        except (AttributeError, ValueError, OSError):
+            pass
     sys.exit(main())
