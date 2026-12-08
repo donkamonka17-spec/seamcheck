@@ -48,6 +48,21 @@ Options:
   Run on three 64x64 test images made with Pillow whose first and last rows and columns match: prints `tiles (left/right ok, top/bottom ok)` for each, `all 3 maps are 64x64` and `SET TILES`, exit 0.
 - `--annotate OUT.png` write the image tiled 2x2 as a PNG, with a red line over the two pixel lines either side of each join whose axis the check reports as a seam, and below and to the right a strip per axis whose bar lengths show the step between each line and the next (relative to the largest step on that axis; the seam's own bar is red). With `--exact` the positions where the two wrap-around edge pixels differ are marked in blue. It shows where, not whether: the verdict printed and the exit code are unchanged, and without the flag nothing changes. OUT.png must not be the input file, `--fix` or `--preview` file (exit 2). The folder tool and the GitHub Action take it differently, see below.
 
+## Which flag do I want?
+
+Each row was run on `fixtures/bad.png` (a deliberately bad 128x128 tile) or `fixtures/good.png`; the line shown is a line the command printed.
+
+| I want to know | Command | What it printed (fixture) |
+| --- | --- | --- |
+| Does my tile wrap? | `python3 seamcheck.py tile.png` | `DOES NOT TILE` on `fixtures/bad.png` (exit 1); `TILES` on `fixtures/good.png` (exit 0) |
+| Where is the seam? | `python3 seamcheck.py tile.png --annotate out.png` | `out.png` is the tile 2x2 (280x280 for the 128 px fixture) with a red line on each join that fails; the text output is the same as without the flag |
+| What does the join look like? | `python3 seamcheck.py tile.png --preview out.png` | `out.png` is the tile shifted by half its size (128x128 for the fixture), the join in the middle; text output unchanged |
+| A 2x2 view of the tile | `--annotate out.png` as above | the same 2x2 image; there is no 2x2 option without the red lines |
+| Also catch a faint seam | `python3 seamcheck.py tile.png --ratio 1.25` | on `fixtures/good.png`, `left/right: seam mean 2.04 max 5, interior mean 1.32, limit 2.00 -> SEAM` (the default said `ok`, limit 2.64) |
+| Strict: first and last column and row identical | `python3 seamcheck.py tile.png --exact` | `left/right: seam mean 2.04 max 5, interior mean 1.32, edges differ -> SEAM` on `fixtures/good.png` |
+
+Notes: `--ratio 1.25` only helped on the fixture because the limit there (2.64) was above the floor of 2.0; the limit never goes below 2.0 (see Options), so on a very smooth tile a lower ratio changes nothing. `--exact` fails tiles that tile well but whose edge columns are not identical, such as `fixtures/good.png`; use it for loomwork tiles. Only the fixtures above were run; `--preview` and `--annotate` output was looked at on `fixtures/bad.png` only. `--annotate`, `--preview` and `--fix` overwrite OUT.png if it exists.
+
 ## Making a tile that tiles exactly
 
 To make a tile with Pillow that passes even `--exact`, use a function that repeats over `w - 1` and `h - 1` pixels (not `w` and `h`), so the last column equals the first and the last row equals the first:
