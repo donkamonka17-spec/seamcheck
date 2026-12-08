@@ -34,7 +34,7 @@ Seamed example (`fixtures/bad.png`):
 
     python3 tools/check_folder.py textures
 
-It searches the folder recursively and prints one line per PNG (plus, for each seam, a `::error` line meant for GitHub), then a summary such as `2 checked, 1 with a seam, 0 could not be checked`. It exits `0` (all tile), `1` (a seam) or `2` (nothing has a seam but something could not be checked).
+It searches the folder recursively and prints one line per PNG (plus, for each seam, a `::error` line meant for GitHub), then a summary such as `2 checked, 1 with a seam, 0 could not be checked`. It exits `0` (all tile), `1` (a seam) or `2` (nothing has a seam but something could not be checked, or no PNG is found).
 
 ## Before each commit
 

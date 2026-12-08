@@ -1,6 +1,6 @@
 # seamcheck on 36 published "seamless" textures
 
-A small measurement, not a benchmark. The question: do textures that their publishers call seamless or tileable pass seamcheck, and does seamcheck agree with a person looking at them?
+A small measurement, not a benchmark. The question: do textures that their publishers call seamless or tileable pass seamcheck, and does seamcheck agree with a reviewer looking at them?
 
 ## Method
 

@@ -9,7 +9,7 @@ Run: `python3 corpus/run_corpus.py SOME_EMPTY_DIR`. PNGs are not committed.
 
 - 12 tileable: periodic with period equal to the image size. Kinds: sums of
   sines (3), wrapped value noise (3), wrapped gaussian blobs (3), random
-  pixels (1), stripes (2). Sizes 32 to 100 px, some non-square.
+  pixels (1), stripes (2). Sizes 24 to 100 px, some non-square.
 - 12 seamed, four of each defect: offset (width = period + 3..9 px),
   brightness step (right half brighter by 20..40 levels), one-pixel shift
   (width = period - 1, so the wrap skips one pixel).
@@ -38,7 +38,7 @@ wrap pair differs by chance about as much as any pair.
 
 The `--exact` row says only that this option measures something else.
 `--exact` requires the first and last column (and row) to be identical, the
-loomwork convention (see the README). These textures are periodic with
+default loomwork convention (see the README). These textures are periodic with
 period equal to the image size, so their first and last columns are
 neighbours in the cycle, not duplicates; every image fails, tileable or not,
 which is why "seam caught" reads 12 there. Because it rejects everything,

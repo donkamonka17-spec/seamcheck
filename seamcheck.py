@@ -430,7 +430,7 @@ def main(argv=None):
                         "interior neighbours (default 2.0)")
     p.add_argument("--exact", action="store_true",
                    help="instead require the first and last column (and row) "
-                        "to be identical, as loomwork cloths are")
+                        "to be identical, as default loomwork cloths are")
     p.add_argument("--lenient", action="store_true",
                    help="compare the seam with the mean of the interior "
                         "differences that are not zero, instead of the mean of "

@@ -3,5 +3,5 @@
   description: Fail if a PNG does not tile without a visible seam.
   entry: seamcheck-hook
   language: python
-  files: '\.png$'
+  files: '(?i)\.png$'
   types: [file]
