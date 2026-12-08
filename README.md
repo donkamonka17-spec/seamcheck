@@ -117,6 +117,57 @@ How-to: [Check whether a texture tiles seamlessly](docs/check-texture-tiles.md).
 
 A seam takes priority over an unreadable file (1 before 2) in the folder tool and the hook. In the folder tool a subfolder that cannot be read counts as one that could not be checked (an `ERROR` line, exit 2 if no seam), and `-h` or `--help` in `--args` is refused (exit 2).
 
+## Which step of my pipeline added the seam?
+
+Save the tile after every step, then run `seamcheck.py` on each file in pipeline order. The first file that fails is the step to look at. A worked example, run with Python 3.14.4 and Pillow 12.1.1. This script makes three 128x128 files: step 1 is a tile made from periodic noise, step 2 shifts it left by 8 pixels without wrapping (the 8 columns at the right edge are filled from elsewhere in the tile, so the edge no longer matches), and step 3 is a plain re-save of step 2.
+
+```python
+import random
+from PIL import Image
+
+random.seed(4)
+n, s = 16, 128
+small = Image.new("RGB", (n, n))
+small.putdata([tuple(random.randrange(256) for _ in range(3)) for _ in range(n * n)])
+big = Image.new("RGB", (3 * n, 3 * n))
+for i in range(3):
+    for j in range(3):
+        big.paste(small, (i * n, j * n))
+tile = big.resize((3 * s, 3 * s), Image.BICUBIC).crop((s, s, 2 * s, 2 * s))
+tile.save("step1.png")
+
+shifted = Image.new("RGB", (s, s))
+shifted.paste(tile.crop((8, 0, s, s)), (0, 0))
+shifted.paste(tile.crop((40, 0, 48, s)), (s - 8, 0))
+shifted.save("step2.png")
+Image.open("step2.png").save("step3.png", optimize=True)
+```
+
+    for f in step1 step2 step3; do python3 seamcheck.py $f.png --quiet; echo "$f exit $?"; done
+    TILES
+    step1 exit 0
+    DOES NOT TILE
+    step2 exit 1
+    DOES NOT TILE
+    step3 exit 1
+
+Step 2 is the first to fail. Step 3 fails too, but only because it inherited the seam. Run `python3 seamcheck.py step2.png` for the numbers, and `--preview FILE` (for example `--preview preview.png`) to write an image with the seam in the middle:
+
+    left/right: seam mean 52.61 max 205, interior mean 10.02, limit 20.04 -> SEAM
+    top/bottom: seam mean 11.94 max 39, interior mean 9.84, limit 19.68 -> ok
+    DOES NOT TILE
+
+The seam is on the left/right axis, which matches an edge shift in x.
+
+Limits of this method:
+
+- The default filter checks only the borders. A seam that has been moved into the middle of the tile (for example by rolling it by half its size) is not visible to it by design; paste the tile 2x2 or use `--preview FILE` to see it. It can also miss real border seams: in a small synthetic check it flagged only some of the 8 px and 16 px shifted tiles, so a pass is a quick filter, not proof. Results depend on the tile.
+- JPEG: re-saving step1.png and step2.png at quality 5 was flagged `SEAM` on both axes (seam means 46 to 64 against limits of about 21). That is two files from this one noisy tile; other tiles may behave differently, so do not rely on it either way.
+- `TILES` means this filter found no seam, not that there is none: look at the file with `--preview FILE` too.
+- A 16-bit grayscale PNG is refused (exit 2). Convert it to 8 bits first.
+- Seams that come from the renderer (mip filtering, atlas bleed, texture sampling) are not in the file, so no file check can find them. If every step says "tiles" and the seam is still on screen, look at the engine, not the image.
+- It names a suspect step; it does not repair anything.
+
 ## What it does not tell you
 
 In a small check of 36 textures that their publishers call seamless, the default test passed 35, missed a seam that both reviewers saw clearly in a busy texture, and failed one texture that looked fine: see [docs/in-the-wild.md](docs/in-the-wild.md). Treat a pass as a quick filter and look at `--preview`. A one-page [guide to reading the output](docs/reading-a-report.md) (based on that small study, two reviewers) shows how.
