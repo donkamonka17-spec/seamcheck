@@ -27,27 +27,29 @@ jobs:
 Inputs, as defined in `action.yml`: `path` (folder searched recursively,
 default `.`), `exclude` (globs relative to `path`, one per line), `args`
 (extra seamcheck options as one string) and `annotate-dir` (writes an
-annotated PNG per failing file; check that your pinned tag has it). See the README
+annotated PNG per failing file; present in v0.3.0). See the README
 section "In CI" for what makes the step fail.
 
 ## A plain step
 
 `seamcheck.py` takes one image per call, so loop over the files and keep the
-highest exit code (`--quiet` prints only the verdict line):
+highest exit code. This loop works with v0.3.0; on main you can add
+`--quiet` to print only the verdict line:
 
 ```sh
 pip install Pillow
 worst=0
 for f in textures/*.png; do
-  python3 seamcheck.py --quiet "$f"
+  python3 seamcheck.py "$f"
   rc=$?
   [ "$rc" -gt "$worst" ] && worst=$rc
 done
 exit $worst
 ```
 
-For several maps of one texture, `python3 seamcheck.py --set A.png B.png`
-checks them in one call. To check a whole folder with one command, use
+`--quiet` and `--set` are on main only, not in v0.3.0 (see the README note
+for `@v0.3.0` users). On main or a release newer than v0.3.0, `python3
+seamcheck.py --set A.png B.png` checks several maps of one texture in one call. To check a whole folder with one command, use
 `python3 tools/check_folder.py FOLDER`.
 
 ## Exit codes
