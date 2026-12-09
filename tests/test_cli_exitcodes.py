@@ -148,6 +148,49 @@ class CliExitCodes(unittest.TestCase):
             self.assertEqual(out, "")
             self.assertNotEqual(err, "")
 
+    # --set mode, through the real command line
+
+    def test_set_all_tile_exits_0(self):
+        rc, out, err = cli("--set", GOOD, GOOD)
+        self.assertEqual(rc, 0)
+        self.assertTrue(out.endswith("SET TILES\n"))
+        self.assertNotIn("DOES NOT TILE", out)
+        self.assertIn("all 2 maps are 128x128", out)
+        self.assertEqual(err, "")
+
+    def test_set_with_seamed_member_exits_1(self):
+        rc, out, err = cli("--set", GOOD, BAD)
+        self.assertEqual(rc, 1)
+        self.assertTrue(out.endswith("SET DOES NOT TILE\n"))
+        self.assertIn("%s: tiles" % GOOD, out)
+        self.assertIn("%s: does not tile" % BAD, out)
+        self.assertIn("first map that breaks the tile: %s" % BAD, out)
+        self.assertEqual(err, "")
+
+    def test_set_quiet_prints_only_verdict(self):
+        self.assertEqual(cli("--set", GOOD, "--quiet"), (0, "SET TILES\n", ""))
+        self.assertEqual(cli("--set", BAD, GOOD, "--quiet"),
+                         (1, "SET DOES NOT TILE\n", ""))
+
+    def test_set_unreadable_member_exits_2_without_verdict(self):
+        missing = os.path.join(self.tmp, "nope.png")
+        rc, out, err = cli("--set", GOOD, missing)
+        self.assertEqual(rc, 2)
+        self.assertIn("seamcheck: cannot read", err)
+        self.assertNotIn("Traceback", err)
+        self.assertNotIn("SET", out)
+
+    def test_set_unreadable_member_quiet_exits_2_with_empty_stdout(self):
+        rc, out, err = cli("--set", GOOD, self.junk, "--quiet")
+        self.assertEqual((rc, out), (2, ""))
+        self.assertIn("cannot read", err)
+
+    def test_set_usage_errors_exit_2(self):
+        for args in (["--set"], ["--set", GOOD, "--bogus"],
+                     ["--set", GOOD, "--ratio", "0"]):
+            rc, out, err = cli(*args)
+            self.assert_usage_error(rc, out, err)
+
 
 if __name__ == "__main__":
     unittest.main()
