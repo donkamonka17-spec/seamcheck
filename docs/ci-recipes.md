@@ -2,7 +2,7 @@
 
 Two ways to fail a build when a texture does not tile. Both were run on the
 fixtures in this repository (`fixtures/good.png` tiles, `fixtures/bad.png`
-does not, and a text file named `broken.png` that is not an image). The
+does not, and a non-image text file created for the run, not committed). The
 GitHub Actions workflow itself was not run on GitHub; only its YAML was
 parsed and its input names compared with `action.yml`.
 
