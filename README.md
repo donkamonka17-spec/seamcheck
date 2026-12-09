@@ -179,8 +179,8 @@ Limits of this method:
 - The default filter checks only the borders. A seam that has been moved into the middle of the tile (for example by rolling it by half its size) is not visible to it by design; paste the tile 2x2 or use `--preview FILE` to see it. It can also miss real border seams: in a small synthetic check it flagged only some of the 8 px and 16 px shifted tiles, so a pass is a quick filter, not proof. Results depend on the tile.
 - JPEG: re-saving step1.png and step2.png at quality 5 was flagged `SEAM` on both axes (seam means 46 to 64 against limits of about 21). That is two files from this one noisy tile; other tiles may behave differently, so do not rely on it either way.
 - `TILES` means this filter found no seam, not that there is none: look at the file with `--preview FILE` too.
-- A 16-bit grayscale PNG is refused (exit 2). Convert it to 8 bits first. This matters for height and displacement maps, which are often stored that way; seamcheck is aimed at colour textures.
-- In a small test of 18 normal, roughness and displacement maps (6 textures, so few), it flagged 7 maps that looked tileable by eye. Treat a verdict on a non-colour map as unverified.
+- A 16-bit grayscale PNG is refused (exit 2). Convert it to 8 bits first. This matters for height and displacement maps, which are often stored that way.
+- Non-colour maps (normal, roughness, displacement) are less tested. In a small test of 18 such maps from 6 textures, 7 were flagged that looked tileable by eye (3 as shipped; 4 only after converting 16-bit grayscale files to 8 bits). Treat a verdict on a non-colour map as unverified.
 - Seams that come from the renderer (mip filtering, atlas bleed, texture sampling) are not in the file, so no file check can find them. If every step says "tiles" and the seam is still on screen, look at the engine, not the image.
 - It names a suspect step; it does not repair anything.
 
