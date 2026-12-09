@@ -194,6 +194,8 @@ Limits, measured on one Linux machine with Python 3.14 and Pillow 12.1: `--annot
 
 A tile that does tile can still be flagged. The check compares the join (the wrap-around edge) with the picture's own interior, so a sharp pattern edge that falls exactly on the join, such as a brick mortar line or a stripe edge, looks like a seam. In a test of 16 generated brick tiles and 16 generated stripe or checker tiles, each repeating exactly, with the pattern at a random offset and no seam added, the default check flagged 2 of the brick tiles and 5 of the stripe or checker tiles. `--ratio 1.5` and `--ratio 1.25` (stricter than the default 2.0) flagged the same tiles; larger values were not tried. `--preview FILE` writes a copy with the join in the middle, so you can look at it. A pass is not proof either: 24 generated woven-cloth tiles were each damaged on purpose, by sliding the picture 8 px or 16 px and filling the gap with copies of the edge pixels, and the default check flagged only 10 of 24 (8 px) and 14 of 24 (16 px); `--lenient` flagged none. These sets are small and generated, so read the counts as rough.
 
+A tile made of even, hard-edged cells, or a checkerboard that does tile, can still get `DOES NOT TILE` from the default check and from `--exact`. `--lenient` said `TILES` on three synthetic examples, but it also said `SEAM` on one real checkerboard photo texture, so judge such tiles by eye in a 2x2 view (`--preview`). Three synthetic tiles and one real texture, so read it as rough.
+
 ## Tests
 
     python3 -m unittest discover -s tests
