@@ -24,11 +24,11 @@ Damaged generated textured tiles, slid by 8 or 16 pixels, were flagged only 10 o
 
 ## What it flags wrongly
 
-A tile that does tile can be flagged when a sharp pattern edge lands on the join: 2 of 16 generated brick tiles and 5 of 16 stripe or checker tiles. Lenient removes some such flags but can hide real seams; it flagged none of 10 one-pixel shifts. A plank photo with a gap line across the join was flagged yet looked fine tiled, by one person's judgment on one image. Very smooth images, and JPEG copies of them, can print DOES NOT TILE for a step of only a few levels.
+A tile that does tile can be flagged when a sharp pattern edge lands on the join: 2 of 16 generated brick tiles and 5 of 16 stripe or checker tiles. Lenient removes some such flags but can hide real seams; it flagged none of 10 one-pixel shifts. A plank photo with a gap line across the join was flagged yet looked fine tiled, by one reviewer's judgment on one image. Very smooth images, and JPEG copies of them, can print DOES NOT TILE for a step of only a few levels.
 
 ## What a pass leaves open
 
-A cross-faded repair (a blend with a shifted copy) passed while still showing steps and ghosting in the middle. One earlier run on 36 textures sold as seamless, judged by two people, gave 35 passes, one missed seam and one false flag; the images were not kept and it was not repeated, so we do not count it as established. Maps that describe surface bumps and shine are less tested: one small test flagged 7 of 18 and could not be re-run. We know nothing yet about how people outside use it.
+A cross-faded repair (a blend with a shifted copy) passed while still showing steps and ghosting in the middle. One earlier run on 36 textures sold as seamless, judged by two reviewers, gave 35 passes, one missed seam and one false flag; the images were not kept and it was not repeated, so we do not count it as established. Maps that describe surface bumps and shine are less tested: one small test flagged 7 of 18 and could not be re-run. We know nothing yet about how people outside use it.
 
 ## Using it sensibly
 
