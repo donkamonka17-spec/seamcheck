@@ -1,15 +1,17 @@
 # seamcheck
 
-Checks whether an image tiles without a visible seam: it compares the wrap-around edges with ordinary neighbouring pixels. One file, `seamcheck.py`; needs Python 3 and Pillow.
+Checks whether an image tiles without a visible seam: it compares the wrap-around edges with ordinary neighbouring pixels. One file, `seamcheck.py`; needs Python 3 and Pillow. The clone below also brings the `fixtures/` folder used in the examples; run the commands from inside the cloned folder.
 
+    git clone https://github.com/donkamonka17-spec/seamcheck.git
+    cd seamcheck
     python3 -m pip install Pillow
     python3 seamcheck.py fixtures/bad.png --annotate annotated.png
 
 ![left, labelled before: fixtures/bad.png placed 2x2, where the colours jump abruptly along the middle cross; right, labelled after: the output of seamcheck.py --annotate on it, with a red line over each join](docs/before-after.png)
 
-The picture above is `fixtures/bad.png` placed 2x2 (left) and that `annotated.png` (right); rebuild it with `python3 tools/make_readme_picture.py`. The command above prints `DOES NOT TILE` and exits 1, because `fixtures/bad.png` is a deliberately bad tile. Exit code 0 tiles, 1 does not tile, 2 cannot run.
+The picture above is `fixtures/bad.png` placed 2x2 (left) and that `annotated.png` (right); rebuild it with `python3 tools/make_readme_picture.py`. The command above prints two result lines ending in `SEAM` (one per direction), then `DOES NOT TILE`, and exits 1, because `fixtures/bad.png` is a deliberately bad tile (the same output is shown under Use). Exit code 0 tiles, 1 does not tile, 2 seamcheck itself cannot run on the input. If Python says `can't open file ... seamcheck.py` (also exit 2), you are in the wrong folder: `cd` into the clone.
 
-The default check is a quick filter: it missed 5 of 12 synthetic seams (the corpus is described in [docs/ground-truth.md](docs/ground-truth.md); generator and runner are `corpus/make_corpus.py` and `corpus/run_corpus.py`), see [What it does not tell you](#what-it-does-not-tell-you).
+The default check is a quick filter: it missed 5 of 12 synthetic seams in that corpus (the corpus is described in [docs/ground-truth.md](docs/ground-truth.md); generator and runner are `corpus/make_corpus.py` and `corpus/run_corpus.py`), see [What it does not tell you](#what-it-does-not-tell-you). The other miss counts further down (10 of 24 and 14 of 24) come from a separate, smaller test of 24 woven-cloth tiles damaged on purpose, not from this corpus, so the numbers differ.
 
 ## Use
 
