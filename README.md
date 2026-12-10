@@ -11,7 +11,7 @@ Checks whether an image tiles without a visible seam: it compares the wrap-aroun
 
 The picture above is `fixtures/bad.png` placed 2x2 (left) and that `annotated.png` (right); rebuild it with `python3 tools/make_readme_picture.py`. The command above prints two result lines ending in `SEAM` (one per direction), then `DOES NOT TILE`, and exits 1, because `fixtures/bad.png` is a deliberately bad tile (the same output is shown under Use). Exit code 0 tiles, 1 does not tile, 2 seamcheck itself cannot run on the input. If Python says `can't open file ... seamcheck.py` (also exit 2), you are in the wrong folder: `cd` into the clone.
 
-The default check is a quick filter: it missed 5 of 12 synthetic seams in that corpus (the corpus is described in [docs/ground-truth.md](docs/ground-truth.md); generator and runner are `corpus/make_corpus.py` and `corpus/run_corpus.py`), see [What it does not tell you](#what-it-does-not-tell-you). The other miss counts further down (10 of 24 and 14 of 24) come from a separate, smaller test of 24 woven-cloth tiles damaged on purpose, not from this corpus, so the numbers differ.
+The default check is a quick filter: it missed 5 of 12 synthetic seams in that corpus (the corpus is described in [docs/ground-truth.md](docs/ground-truth.md); generator and runner are `corpus/make_corpus.py` and `corpus/run_corpus.py`), see [What it does not tell you](#what-it-does-not-tell-you). The other miss counts further down (10 of 24 and 14 of 24) come from a separate test of 24 woven-cloth tiles damaged on purpose, not from this corpus, so the numbers differ.
 
 ## Use
 
