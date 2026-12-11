@@ -18,6 +18,39 @@ from PIL import Image, ImageChops, ImageStat
 LOW_FLOOR = 2.0  # mean differences below this (0..255) always count as fine
 
 
+def esc(s):
+    """Make text taken from a file name or file content safe to print on one line.
+
+    Printable ASCII (space to tilde, backslash included) is kept as is. Every other
+    character becomes a backslash escape: \\xNN for code points below 256 (and for the
+    bytes Python smuggles into a name as lone surrogates), \\uNNNN above that, \\UNNNNNNNN
+    beyond the BMP. Newline, CR, ESC and BEL can no longer start a fake output line or
+    drive a terminal. A literal backslash is not doubled, so the mapping is not reversible."""
+    out = []
+    for ch in str(s):
+        o = ord(ch)
+        if 0x20 <= o <= 0x7E:
+            out.append(ch)
+        elif o < 0x100:
+            out.append("\\x%02x" % o)
+        elif 0xDC80 <= o <= 0xDCFF:
+            out.append("\\x%02x" % (o - 0xDC00))
+        elif o < 0x10000:
+            out.append("\\u%04x" % o)
+        else:
+            out.append("\\U%08x" % o)
+    return "".join(out)
+
+
+class _Parser(argparse.ArgumentParser):
+    """ArgumentParser whose usage errors print the message through esc(), so an odd
+    command-line argument cannot put raw control characters on stderr."""
+
+    def error(self, message):
+        self.print_usage(sys.stderr)
+        self.exit(2, "%s: error: %s\n" % (self.prog, esc(message)))
+
+
 def not_regular(path):
     """True if path exists and is neither a regular file nor a directory
     (FIFO, device, socket; a link is followed). Such a file is never opened,
@@ -44,7 +77,7 @@ def png_16bit(path):
 def load(path):
     if not_regular(path):
         print("seamcheck: %s: error: not a regular file (FIFO, device or "
-              "similar); refused" % path, file=sys.stderr)
+              "similar); refused" % esc(path), file=sys.stderr)
         return None
     try:
         import warnings
@@ -55,7 +88,7 @@ def load(path):
                 category=UserWarning)
             return _load(path)
     except (OSError, ValueError, Image.DecompressionBombError) as e:
-        print("seamcheck: cannot read %s: %s" % (path, e), file=sys.stderr)
+        print("seamcheck: cannot read %s: %s" % (esc(path), esc(e)), file=sys.stderr)
         return None
 
 
@@ -64,7 +97,7 @@ def _load(path):
     try:
         if im.mode in ("I", "I;16", "I;16L", "I;16B", "I;16N", "F"):
             print("seamcheck: %s has more than 8 bits per channel, "
-                  "which is not supported" % path, file=sys.stderr)
+                  "which is not supported" % esc(path), file=sys.stderr)
             im.close()
             return None
         if im.mode == "RGB":
@@ -97,7 +130,7 @@ def load_alpha(path):
             a.load()
             return a
     except (OSError, ValueError, Image.DecompressionBombError) as e:
-        print("seamcheck: cannot read %s: %s" % (path, e), file=sys.stderr)
+        print("seamcheck: cannot read %s: %s" % (esc(path), esc(e)), file=sys.stderr)
         return None
 
 
@@ -355,7 +388,7 @@ def set_main(argv):
     is measured; every map gets exactly the single-image rule."""
     import contextlib
     import io
-    p = argparse.ArgumentParser(
+    p = _Parser(
         prog="seamcheck --set", allow_abbrev=False,
         description="Check several maps (e.g. base colour, roughness, height) "
                     "one by one with the ordinary check and print one summary "
@@ -385,7 +418,7 @@ def set_main(argv):
         if rc == 2:
             if not a.quiet:
                 for g, grc, gaxes in results:
-                    print(set_line(g, grc, gaxes))
+                    print(esc(set_line(g, grc, gaxes)))
                 sys.stdout.flush()
             sys.stderr.write(err.getvalue())
             return 2
@@ -397,11 +430,11 @@ def set_main(argv):
     first_bad = next((f for f, rc, _ in results if rc), None)
     if not a.quiet:
         for f, rc, axes in results:
-            print(set_line(f, rc, axes))
+            print(esc(set_line(f, rc, axes)))
         if len(set(sizes.values())) > 1:
             print("note: maps differ in size (%s); they will not line up "
                   "when tiled together" % ", ".join(
-                      "%s %dx%d" % (f, *sizes[f]) for f in a.files))
+                      "%s %dx%d" % (esc(f), *sizes[f]) for f in a.files))
         else:
             w, h = sizes[a.files[0]]
             if len(a.files) == 1:
@@ -409,7 +442,7 @@ def set_main(argv):
             else:
                 print("all %d maps are %dx%d" % (len(a.files), w, h))
         if first_bad:
-            print("first map that breaks the tile: %s" % first_bad)
+            print("first map that breaks the tile: %s" % esc(first_bad))
     print("SET DOES NOT TILE" if first_bad else "SET TILES")
     return 1 if first_bad else 0
 
@@ -417,7 +450,7 @@ def set_main(argv):
 def main(argv=None):
     if "--set" in (sys.argv[1:] if argv is None else argv):
         return set_main(sys.argv[1:] if argv is None else list(argv))
-    p = argparse.ArgumentParser(description=__doc__, allow_abbrev=False,
+    p = _Parser(description=__doc__, allow_abbrev=False,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("image")
     p.add_argument("--set", dest="set_maps", nargs="+", metavar="MAP",
@@ -493,25 +526,25 @@ def main(argv=None):
     if deep and not a.quiet:
         print("seamcheck: note: %s has 16 bits per channel; it was converted "
               "to 8 bits before comparing, so differences below 8-bit "
-              "resolution are not seen" % a.image, file=sys.stderr)
+              "resolution are not seen" % esc(a.image), file=sys.stderr)
     if a.preview is not None:
         try:
             half_offset(im).save(a.preview, format="PNG")
         except OSError as e:
-            print("seamcheck: cannot write %s: %s" % (a.preview, e), file=sys.stderr)
+            print("seamcheck: cannot write %s: %s" % (esc(a.preview), esc(e)), file=sys.stderr)
             return 2
     if a.fix is not None:
         try:
             make_tileable(im).save(a.fix, format="PNG")
         except OSError as e:
-            print("seamcheck: cannot write %s: %s" % (a.fix, e), file=sys.stderr)
+            print("seamcheck: cannot write %s: %s" % (esc(a.fix), esc(e)), file=sys.stderr)
             return 2
     alpha_im = None
     if a.alpha or a.explain:
         alpha_im = load_alpha(a.image)
         if alpha_im is None and a.alpha:
             print("seamcheck: --alpha: %s has no alpha channel, so alpha was "
-                  "not checked" % a.image, file=sys.stderr)
+                  "not checked" % esc(a.image), file=sys.stderr)
     ok = True
     bad_axes = set()
     jobs = [(im, axis, name, False) for axis, name in
@@ -552,7 +585,7 @@ def main(argv=None):
         try:
             annotated(im, bad_axes, a.exact).save(a.annotate, format="PNG")
         except (OSError, MemoryError) as e:
-            print("seamcheck: cannot write %s: %s" % (a.annotate, e or 'out of memory'), file=sys.stderr)
+            print("seamcheck: cannot write %s: %s" % (esc(a.annotate), esc(e or 'out of memory')), file=sys.stderr)
             return 2
     print("TILES" if ok else "DOES NOT TILE")
     return 0 if ok else 1

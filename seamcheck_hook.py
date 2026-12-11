@@ -28,7 +28,7 @@ def main(argv=None):
         opts.append("--alpha")
     seams = errors = 0
     for f in a.files:
-        print("== %s" % f)
+        print("== %s" % seamcheck.esc(f))
         sys.stdout.flush()
         try:
             rc = seamcheck.main(opts + ["--", f])

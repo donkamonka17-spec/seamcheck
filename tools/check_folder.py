@@ -25,6 +25,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 import seamcheck  # noqa: E402
 
+tesc = seamcheck.esc  # terminal-safe text for names taken from the command line
+
 
 def find_pngs(root, excludes, unreadable=None, special=None):
     found = []
@@ -88,7 +90,7 @@ def plain(text):
 
 
 def main(argv=None):
-    p = argparse.ArgumentParser(description=__doc__, allow_abbrev=False,
+    p = seamcheck._Parser(description=__doc__, allow_abbrev=False,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("folder")  # put "--" before it if the name starts with a dash
     p.add_argument("--exclude", action="append", default=[],
@@ -106,22 +108,22 @@ def main(argv=None):
             break
     a = p.parse_args(argv)
     if not os.path.isdir(a.folder):
-        print("check_folder: not a folder: %s" % a.folder, file=sys.stderr)
+        print("check_folder: not a folder: %s" % tesc(a.folder), file=sys.stderr)
         return 2
     try:
         extra = shlex.split(a.args)
     except ValueError as e:
-        print("check_folder: cannot read --args: %s" % e, file=sys.stderr)
+        print("check_folder: cannot read --args: %s" % tesc(e), file=sys.stderr)
         return 2
     for x in extra:
         name = x.split("=", 1)[0]
         if name == "--help" or (name.startswith("-h") and not name.startswith("--")):
-            print("check_folder: %s is not allowed here" % x, file=sys.stderr)
+            print("check_folder: %s is not allowed here" % tesc(x), file=sys.stderr)
             return 2
         # argparse accepts abbreviations such as --fi, so refuse every prefix
         if name.startswith("--") and len(name) >= 3 and any(
                 w.startswith(name) for w in ("--fix", "--preview", "--annotate", "--quiet")):
-            print("check_folder: %s is not allowed here" % x, file=sys.stderr)
+            print("check_folder: %s is not allowed here" % tesc(x), file=sys.stderr)
             return 2
     unreadable = []
     special = []
@@ -134,19 +136,19 @@ def main(argv=None):
             except OSError:
                 same = False
             if same:
-                print("check_folder: --summary-file is an input file: %s" % a.summary_file, file=sys.stderr)
+                print("check_folder: --summary-file is an input file: %s" % tesc(a.summary_file), file=sys.stderr)
                 return 2
     if a.annotate_dir is not None:
         adir = os.path.realpath(a.annotate_dir)
         if os.path.exists(adir) and not os.path.isdir(adir):
-            print("check_folder: not a folder: %s" % a.annotate_dir, file=sys.stderr)
+            print("check_folder: not a folder: %s" % tesc(a.annotate_dir), file=sys.stderr)
             return 2
         # never check our own earlier output
         pngs = [(r, q) for r, q in pngs
                 if os.path.dirname(os.path.realpath(q)) != adir]
     taken = set()
     if not pngs and not special:
-        print("check_folder: no PNG files found under %s" % a.folder, file=sys.stderr)
+        print("check_folder: no PNG files found under %s" % tesc(a.folder), file=sys.stderr)
         return 2
     seams = 0
     errors = len(unreadable) + len(special)
@@ -187,7 +189,7 @@ def main(argv=None):
                         raise OSError("annotation not written")
                     detail += "; annotated: " + os.path.basename(target)
                 except (OSError, SystemExit) as e:
-                    print("check_folder: cannot annotate %s: %s" % (plain(rel), e), file=sys.stderr)
+                    print("check_folder: cannot annotate %s: %s" % (tesc(rel), tesc(e)), file=sys.stderr)
         else:
             status = "ERROR"
             errors += 1
@@ -205,7 +207,7 @@ def main(argv=None):
                 f.write("\n%d checked, %d with a seam, %d could not be checked\n" % (len(pngs) + len(special), seams, errors))
         except OSError as e:
             # The folder verdict stays the exit code: a summary that cannot be written must not look like a seam.
-            print("check_folder: cannot write summary file %s: %s" % (plain(a.summary_file), e.strerror or e), file=sys.stderr)
+            print("check_folder: cannot write summary file %s: %s" % (tesc(a.summary_file), tesc(e.strerror or e)), file=sys.stderr)
     return 1 if seams else (2 if errors else 0)
 
 
