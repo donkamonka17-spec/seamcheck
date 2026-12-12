@@ -228,6 +228,38 @@ def make_tileable(im):
     return Image.composite(im, half_offset(im), mask)
 
 
+def centre_step(im, axis):
+    """Largest mean absolute channel difference between neighbouring lines
+    touching the middle line of one axis (one step for an even size, two
+    for an odd size, where the middle is a line of its own)."""
+    n = im.size[0] if axis == "x" else im.size[1]
+    out = 0.0
+    for i in sorted({n // 2 - 1, n // 2} if n % 2 else {n // 2 - 1}):
+        if axis == "x":
+            a, b = (i, 0, i + 1, im.size[1]), (i + 1, 0, i + 2, im.size[1])
+        else:
+            a, b = (0, i, im.size[0], i + 1), (0, i + 1, im.size[0], i + 2)
+        out = max(out, diffs(diff_histogram(im, a, b))[0])
+    return out
+
+
+def centre_note(fixed, ratio, lenient):
+    """One line if the --fix output has a step along a middle line above the
+    same noise limit the edge check uses (ratio x interior mean, floor
+    LOW_FLOOR, or the lenient reference), else None."""
+    parts = []
+    for axis, name in (("x", "left/right"), ("y", "top/bottom")):
+        ref = (step_mean(fixed, axis) if lenient
+               else axis_report(fixed, axis)[2])
+        limit = max(ratio * ref, LOW_FLOOR)
+        step = centre_step(fixed, axis)
+        if step > limit:
+            parts.append("%s %.2f vs limit %.2f" % (name, step, limit))
+    if not parts:
+        return None
+    return "edges tile; centre step " + ", ".join(parts)
+
+
 STRIP = 24  # thickness in pixels of the step-strength strips
 RED, GREEN, BLUE = (255, 0, 0), (0, 200, 0), (0, 90, 255)
 
@@ -535,10 +567,14 @@ def main(argv=None):
             return 2
     if a.fix is not None:
         try:
-            make_tileable(im).save(a.fix, format="PNG")
+            fixed = make_tileable(im)
+            fixed.save(a.fix, format="PNG")
         except OSError as e:
             print("seamcheck: cannot write %s: %s" % (esc(a.fix), esc(e)), file=sys.stderr)
             return 2
+        note = centre_note(fixed, a.ratio, a.lenient)
+        if note and not a.quiet:
+            print("seamcheck: note: %s: %s" % (esc(a.fix), note), file=sys.stderr)
     alpha_im = None
     if a.alpha or a.explain:
         alpha_im = load_alpha(a.image)
