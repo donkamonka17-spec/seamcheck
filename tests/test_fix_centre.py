@@ -26,11 +26,19 @@ class FixCentre(unittest.TestCase):
         rc, out, err = run(src, "--fix", self.p("o.png"))
         lines = [l for l in err.splitlines() if "centre step" in l]
         self.assertEqual(len(lines), 1, err)
-        self.assertIn("edges tile; centre step left/right", lines[0])
+        self.assertIn("centre step left/right", lines[0])
         self.assertNotIn("top/bottom", lines[0])
         self.assertNotIn("centre step", out)
         rc2, _, err2 = run(src)
         self.assertEqual(rc, rc2)  # exit code still describes the input
+
+    def test_64px_jump_no_edge_claim(self):
+        src = self.p("s64.png")
+        stepped(src, step=60, n=64)
+        rc, out, err = run(src, "--fix", self.p("o.png"))
+        self.assertIn("centre step left/right", err)
+        self.assertNotIn("edges tile", err)
+        self.assertTrue(err.rstrip().endswith("after --fix"), err)
 
     def test_good_fixture_silent(self):
         rc, out, err = run(fx("good.png"), "--fix", self.p("o.png"))

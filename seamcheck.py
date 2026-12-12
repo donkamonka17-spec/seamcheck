@@ -257,7 +257,7 @@ def centre_note(fixed, ratio, lenient):
             parts.append("%s %.2f vs limit %.2f" % (name, step, limit))
     if not parts:
         return None
-    return "edges tile; centre step " + ", ".join(parts)
+    return "centre step " + ", ".join(parts) + " after --fix"
 
 
 STRIP = 24  # thickness in pixels of the step-strength strips
