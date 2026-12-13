@@ -214,6 +214,11 @@ Limits, measured on one Linux machine with Python 3.14 and Pillow 12.1: `--annot
 
 A tile made of flat, hard-edged cells whose count wraps evenly, or a checkerboard that does tile, can still get `DOES NOT TILE` from the default check and from `--exact`. `--lenient` said `TILES` on three synthetic examples, but it also said `SEAM` on one real checkerboard colour map, so judge such tiles by eye: look at the half-shifted `--preview` output, or tile the image 2x2 yourself. Three synthetic tiles and one real texture, so read it as rough.
 
+## Shell completion
+
+For bash, add `source completions/seamcheck.bash` (path relative to the clone, or use its full path) to your `.bashrc`.
+It completes the options of `seamcheck.py` and file names; `python3 -m unittest discover -s tests` checks it against `--help`.
+
 ## Tests
 
     python3 -m unittest discover -s tests
