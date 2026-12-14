@@ -19,7 +19,7 @@ def cli(*args):
 class ErrMsg(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.tmp = tempfile.mkdtemp(prefix="sc-errmsg-", dir=os.path.dirname(ROOT))
+        cls.tmp = tempfile.mkdtemp(prefix="sc-errmsg-")
         cls.ok = cls.png("ok.png", (8, 8))
 
     @classmethod

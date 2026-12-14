@@ -23,7 +23,7 @@ def cli(*args):
 class ExitCodes(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.tmp = tempfile.mkdtemp(prefix="sc-exitc-", dir=os.path.dirname(ROOT))
+        cls.tmp = tempfile.mkdtemp(prefix="sc-exitc-")
 
     @classmethod
     def tearDownClass(cls):
