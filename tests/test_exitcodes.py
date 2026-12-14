@@ -38,7 +38,11 @@ class ExitCodes(unittest.TestCase):
                 o = self.out("o%s%d.png" % (flag[2:], code))
                 rc, stdout, err = cli(src, flag, o)
                 self.assertEqual(rc, code, (flag, src, err))
-                self.assertEqual(err, "")
+                if flag == "--fix" and code == 1:
+                    # the centre-step note is expected here
+                    self.assertTrue(err.startswith("seamcheck: note:"), err)
+                else:
+                    self.assertEqual(err, "")
                 self.assertTrue(stdout.endswith(
                     "TILES\n" if code == 0 else "DOES NOT TILE\n"))
                 with Image.open(o) as im:
