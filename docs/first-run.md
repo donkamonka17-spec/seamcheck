@@ -4,7 +4,7 @@ This page makes two small tiles, checks both, and explains each line of output. 
 
 ## Step 1: make the two tiles
 
-Save this as `make_tiles.py` next to `seamcheck.py` and run `python3 make_tiles.py`. It writes `seamed.png` and `clean.png`, both 64x64.
+Save this as `make_tiles.py` in the folder that contains `seamcheck.py` (the top folder of the cloned repository) and, from that folder, run `python3 make_tiles.py`. It writes `seamed.png` and `clean.png`, both 64x64.
 
     import math
     from PIL import Image
@@ -46,12 +46,14 @@ The ramp climbs from dark to bright and then jumps back at the wrap-around edge,
 ## How to read it
 
 - One line per direction. `left/right` compares the last column with the first; `top/bottom` compares the last row with the first.
-- `seam mean` is the average difference (0 to 255) across that join. `max` is the largest single difference on it.
-- `interior mean` is the average difference between ordinary neighbouring columns (or rows) inside the image. It says how much the texture changes anyway.
+- `seam mean` is the average difference (0 to 255) across that join, averaged over the colour channels as well as the pixels (the seamed tile's red channel differs by 252 at the join, which gives 84.00 once averaged with the two channels that do not change). `max` is the largest single difference on it.
+- `interior mean` is the average difference between ordinary neighbouring columns (or rows) inside the image, averaged over the colour channels in the same way. It says how much the texture changes anyway.
 - `limit` is the most the seam mean may be: 2 times the interior mean, but never below 2.00. The line ends `-> ok` when the seam mean is at or below the limit, and `-> SEAM` when it is above.
 - The last line is the verdict. Exit code 0 means tiles, 1 means does not tile, 2 means seamcheck could not run.
 
 In the seamed tile the join differs by 84.00 on average, against a limit of 2.67, so both directions fail. In the clean tile the join differs by 3.33 against a limit of 4.13, so both pass. Note that the clean tile's seam mean (3.33) is larger than its interior mean (2.06): passing means "not much worse than the texture itself", not "identical".
+
+If you see `SEAM`, run the same command again with `--annotate annotated.png`. It also writes the image tiled 2x2 with the seam lines drawn in red, plus a strip along the edge showing how big each step is; the printed result does not change.
 
 ## One more check: `--exact`
 
