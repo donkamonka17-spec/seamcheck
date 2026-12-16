@@ -34,6 +34,7 @@ Exit code: `0` tiles, `1` does not tile, `2` cannot run (unreadable or oversized
 Options:
 
 - `--ratio R` the seam may differ at most R times more than interior neighbours (default 2.0). The seam passes if its mean difference is at or below max(R x interior mean, 2.0), so on very smooth images a seam of up to 2 (of 255) passes whatever R is.
+- `--ratio` note: a ratio so large that limit times reference overflows to infinity is refused with exit 2 and the message `--ratio too large for this image` in every mode (text, `--quiet`, `--set`, json); before, it printed `limit inf` and exited 0. This is the only text-mode behaviour change of `--format json`.
 - `--exact` instead require the first and last column, and the first and last row, to be identical. This is the convention of images made by [loomwork](https://github.com/donkamonka17-spec/loomwork); other tiles can pass the default test and fail this one. On a 65 x 65 stripe tile whose right half is shifted by 1 pixel, the default check says `TILES` (exit 0) and `--exact` says `DOES NOT TILE` (exit 1); use `--exact` when a 1-pixel offset matters. This was one synthetic tile, not a general rate.
 - `--lenient` compare the seam with the mean of the interior differences that are not zero, instead of the mean of all of them. Use it when a regular stripe or fine repeating pattern is flagged although it tiles. It only ever removes failures; it never adds one, but it can miss real seams (a one-pixel shift). With `--alpha`, `--lenient` can also pass an alpha seam when the interior has an equally large step, because its limit uses the mean of the non-zero interior steps, not the largest step: study numbers in [docs/reading-a-report.md](docs/reading-a-report.md#study-numbers-for-lenient-and-fix). With `--lenient` each result line shows the interior figure it used, for example `limit 2.67 (lenient, nonzero interior mean 1.34) -> SEAM`, where without the flag it ends `limit 2.00 -> SEAM`; the verdict after `->` is read the same way. Not allowed together with `--exact` (exit 2); works with `--ratio`, `--fix`, `--preview` and, via `args`, in the folder tool and the GitHub Action. Without the flag nothing changes.
 - `--fix FILE` also write an approximately tileable version of the image to FILE (PNG, RGB, same size; transparency is dropped): the image is cross-faded with its own half-shifted copy, so its seam is usually about as smooth as the steps inside the image, though not always (on blurred synthetic noise it was often rougher, and on real textures the join can show as a soft band or faint step in `--preview`). That is usually enough to pass the default check, but not always, so run `python3 seamcheck.py` on the output; a wide band near the edges shows as ghosting and lost detail. After writing FILE, `--fix` prints one `seamcheck: note:` line on standard error (not with `--quiet`; exit code unchanged) when the output has a step along the middle line above the same limit the edge check uses, for example `centre step left/right 42.67 vs limit 2.00, top/bottom 42.67 vs limit 2.00 after --fix` on `fixtures/bad.png` (that tile has its own jump at the middle); `fixtures/good.png` prints none. A quick repair, not a good one; failure counts in [docs/reading-a-report.md](docs/reading-a-report.md#study-numbers-for-lenient-and-fix). The verdict printed and the exit code describe the input image. FILE must not be the input file or the `--preview` file (exit 2).
@@ -43,6 +44,7 @@ Options:
 - `--preview FILE` write the image shifted by half its size, wrapping round, as a PNG. A seam shows up as a visible line through the middle.
 - `--alpha` opt in: for an image that has an alpha channel (RGBA, LA, palette with transparency), also compare the alpha across the wrap-around edges with the same rule (so `--ratio`, `--exact` and `--lenient` apply) and print two more result lines, `alpha left/right` and `alpha top/bottom`, in the same format with `->`. A seam in either makes the verdict DOES NOT TILE (exit 1). Without the flag the output and exit codes are byte-identical to before, for every input, and an image with alpha is still read as RGB. On an image with no alpha channel the flag changes nothing on standard output; a note goes to standard error. Limits: colour is still compared as RGB, so a transparent pixel is compared by its stored colour, which may be meaningless; `--fix` does not repair alpha (its output is RGB); `--explain` works on the alpha lines, `--quiet` hides them but the verdict and exit code still include them; in the folder tool and the Action pass it via `--args`, and the hook accepts `--alpha`. Checked only on small synthetic images, not on a collection of real textures.
 - `--explain` on an image with alpha adds one more hint (only with `--explain`; default output and exit codes are unchanged): when an RGB edge line fails and at least half of the edge pixel pairs whose stored colour differs are fully transparent (alpha 0) on both sides, it says that colour stored under transparent pixels is being compared and suggests clearing it. There is no flag for this; see the Pillow recipe in [docs/reading-a-report.md](docs/reading-a-report.md#sprite-flagged-because-of-hidden-colour). The hint is a guess from the two edge lines only: it can be wrong, it does not fire when the transparent pixels are partly opaque (alpha 1 to 254), and it needs the edge pixels to be exactly alpha 0. It also fires under `--exact`. If the image still fails after clearing, the visible part of the edge is also seamed. Tested on a few synthetic sprites only.
+- `--format json` (default `text`, which is the output above, unchanged) print one JSON document instead of the text lines: see "JSON output" below. Works with `--ratio`, `--exact`, `--lenient`, `--alpha`, `--fix`, `--preview` and `--annotate`; refused with exit 2 and a message with `--quiet`, `--explain` and `--set`. Exit codes are the same as in text mode.
 - `--annotate OUT.png` write the image tiled 2x2 as a PNG, with a red line over the two pixel lines either side of each join whose axis the check reports as a seam, and below and to the right a strip per axis whose bar lengths show the step between each line and the next (relative to the largest step on that axis; the seam's own bar is red). With `--exact` the positions where the two wrap-around edge pixels differ are marked in blue. It shows where, not whether: the verdict printed and the exit code are unchanged, and without the flag nothing changes. OUT.png must not be the input file, `--fix` or `--preview` file (exit 2). The output is 2 x width + 24 by 2 x height + 24 pixels (the 2x2 tiling plus a 24 pixel strip below and to the right): a 50x30 image gave 124x84, a 200x7 image gave 424x38, and the 128x128 fixture gives 280x280. The folder tool and the GitHub Action take it differently, see below.
 
 - Note for `@v0.3.0` users: `--explain`, `--alpha`, the hint above and `--set` (below) are on main only, not in the v0.3.0 release; the pinned `@v0.3.0` action and hook do not have them yet.
@@ -68,6 +70,44 @@ Each row was run on `fixtures/bad.png` (a deliberately bad 128x128 tile) or `fix
 | Strict: first and last column and row identical | `python3 seamcheck.py tile.png --exact` | `left/right: seam mean 2.04 max 5, interior mean 1.32, edges differ -> SEAM` on `fixtures/good.png` |
 
 Notes: `--ratio 1.25` only helped on the fixture because the limit there (2.64) was above the floor of 2.0; the limit never goes below 2.0 (see Options), so on a very smooth tile a lower ratio changes nothing. `--exact` fails tiles that tile well but whose edge columns are not identical, such as `fixtures/good.png`; use it for loomwork tiles. Only the fixtures above were run; `--preview` and `--annotate` output was looked at on `fixtures/bad.png` only. `--annotate`, `--preview` and `--fix` overwrite OUT.png if it exists.
+
+## JSON output
+
+`--format json` prints an array with one object per checked file (sorted keys, indent 2, the same bytes on every run): `path` as given, `verdict` (`TILES` or `DOES NOT TILE`), `edges` (per edge: `name`, `seam_mean`, `seam_max`, `interior_mean`, `limit`, `reference`, `ok`; the numbers are the unrounded values the text lines round to, and `limit` and `reference` are `null` with `--exact`) and `flags` (`exact`, `ratio`, `lenient`, `alpha`). If the file cannot be read there is no `verdict`; the object has an `error` field holding only the exception class name, the message goes to standard error as in text mode, and the exit code is 2. Run on `fixtures/bad.png` with `--ratio 3` (exit 1):
+
+    python3 seamcheck.py fixtures/bad.png --format json --ratio 3
+
+    [
+      {
+        "edges": [
+          {
+            "interior_mean": 0.6666666666666666,
+            "limit": 2.0,
+            "name": "left/right",
+            "ok": false,
+            "reference": 0.6666666666666666,
+            "seam_max": 254,
+            "seam_mean": 84.66666666666667
+          },
+          ... (top/bottom, same numbers)
+        ],
+        "flags": {"alpha": false, "exact": false, "lenient": false, "ratio": 3.0},
+        "path": "fixtures/bad.png",
+        "verdict": "DOES NOT TILE"
+      }
+    ]
+
+(Shortened here; the real output lists each key on its own line.)
+
+Values of `error`: a real exception class name, usually `UnidentifiedImageError`, `FileNotFoundError`, `PermissionError`, `IsADirectoryError`, `DecompressionBombError` or `ValueError`, when the file cannot be opened or decoded, or when an output file cannot be written; plus these fixed names:
+
+- `NotRegularFile`: the input is a FIFO, device or socket and was not opened.
+- `UnsupportedMode`: the image has more than 8 bits per channel (not a 16-bit PNG that converts to RGB).
+- `ImageTooSmall`: the image is smaller than 3x3.
+- `RatioOverflow`: `--ratio` times the interior mean is too large to represent. This is refused with exit 2 in every mode (text, `--quiet`, `--set` too), where it used to print `limit inf` and exit 0; in plain text mode nothing goes to standard output (with `--set`, result lines of maps already finished may already have been printed).
+- `MemoryError`: the `--annotate` output image could not be allocated.
+- `OSError`: an output file (`--fix`, `--preview`, `--annotate`) could not be written and no more specific class was recorded.
+- `ValueError`: the result could not be encoded as JSON (never happens with NaN or Infinity in the output: they are refused); the object then has only `path`, `flags` and `error`.
 
 ## Making a tile that tiles exactly
 

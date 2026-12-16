@@ -6,7 +6,7 @@ _seamcheck()
     local cur prev opts
     cur="${COMP_WORDS[COMP_CWORD]}"
     prev="${COMP_WORDS[COMP_CWORD-1]}"
-    opts="-h --help --set --ratio --exact --lenient --fix --annotate --preview --quiet --explain --alpha"
+    opts="-h --help --set --ratio --exact --lenient --fix --annotate --preview --quiet --explain --alpha --format"
 
     case "$prev" in
         --ratio)

@@ -9,6 +9,7 @@ inside the image differ.
 Exit code: 0 tiles, 1 does not tile, 2 cannot run (bad file, bad option).
 """
 import argparse
+import json
 import os
 import stat
 import sys
@@ -74,8 +75,13 @@ def png_16bit(path):
         and head[24] == 16
 
 
-def load(path):
+def load(path, err=None):
+    """Load as RGB, or print the reason to stderr and return None. If err is a
+    dict, the class name of the failure (nothing else) is stored in err["error"]."""
+    if err is None:
+        err = {}
     if not_regular(path):
+        err["error"] = "NotRegularFile"
         print("seamcheck: %s: error: not a regular file (FIFO, device or "
               "similar); refused" % esc(path), file=sys.stderr)
         return None
@@ -86,8 +92,9 @@ def load(path):
             warnings.filterwarnings(
                 "ignore", message="Palette images with Transparency",
                 category=UserWarning)
-            return _load(path)
+            return _load(path, err)
     except (OSError, ValueError, Image.DecompressionBombError) as e:
+        err["error"] = type(e).__name__
         hint = ""
         if isinstance(e, Image.UnidentifiedImageError):
             hint = " (the file may be empty or not an image)"
@@ -95,7 +102,7 @@ def load(path):
         return None
 
 
-def _load(path):
+def _load(path, err):
     im = Image.open(path)
     try:
         if im.mode in ("I", "I;16", "I;16L", "I;16B", "I;16N", "F"):
@@ -103,6 +110,7 @@ def _load(path):
                   "which is not supported; convert it to 8 bits per channel "
                   "first, for example by exporting it from an image editor"
                   % esc(path), file=sys.stderr)
+            err["error"] = "UnsupportedMode"
             im.close()
             return None
         if im.mode == "RGB":
@@ -486,10 +494,23 @@ def set_main(argv):
 
 def main(argv=None):
     if "--set" in (sys.argv[1:] if argv is None else argv):
+        if any(x == "--format" or x.startswith("--format=")
+               for x in (sys.argv[1:] if argv is None else argv)):
+            print("seamcheck: error: --format cannot be combined with --set",
+                  file=sys.stderr)
+            return 2
         return set_main(sys.argv[1:] if argv is None else list(argv))
     p = _Parser(description=__doc__, allow_abbrev=False,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("image")
+    p.add_argument("--format", choices=("text", "json"), default="text",
+                   help="output format (default text). json prints one JSON "
+                        "document (an array with one object per file: path, "
+                        "verdict, edges with seam/interior numbers and limit, "
+                        "flags, or an 'error' class name) instead of the "
+                        "text lines. Combines with --exact, --ratio, "
+                        "--lenient, --alpha, --fix, --preview, --annotate; "
+                        "refused with exit 2 with --quiet, --explain, --set")
     p.add_argument("--set", dest="set_maps", nargs="+", metavar="MAP",
                    help="check several maps of one texture (base colour, "
                         "roughness, ...) with the ordinary check, one line "
@@ -543,6 +564,11 @@ def main(argv=None):
         p.error("--explain cannot be combined with --quiet")
     if a.lenient and a.exact:
         p.error("--lenient cannot be combined with --exact")
+    js = a.format == "json"
+    if js and a.quiet:
+        p.error("--format json cannot be combined with --quiet")
+    if js and a.explain:
+        p.error("--format json cannot be combined with --explain")
     paths = [("image", a.image)]
     for flag, v in (("--fix", a.fix), ("--preview", a.preview),
                     ("--annotate", a.annotate)):
@@ -552,11 +578,32 @@ def main(argv=None):
         for j in range(i + 1, len(paths)):
             if same_file(paths[i][1], paths[j][1]):
                 p.error("%s and %s name the same file" % (paths[i][0], paths[j][0]))
-    im = load(a.image)
+    rec = {"path": a.image,
+           "flags": {"exact": a.exact, "ratio": a.ratio,
+                     "lenient": a.lenient, "alpha": a.alpha}}
+    rc = _run(a, rec)
+    if js:
+        if rc == 2 and "error" not in rec:
+            rec["error"] = "OSError"  # an output file could not be written
+        try:
+            doc = json.dumps([rec], indent=2, sort_keys=True, allow_nan=False)
+        except ValueError:  # NaN or Infinity can never reach the output
+            rec = {"path": a.image, "flags": rec["flags"], "error": "ValueError"}
+            rc = 2
+            doc = json.dumps([rec], indent=2, sort_keys=True, allow_nan=False)
+        print(doc)
+    return rc
+
+
+def _run(a, rec):
+    js = a.format == "json"
+    text = not a.quiet and not js
+    im = load(a.image, rec)
     if im is None:
         return 2
     w, h = im.size
     if w < 3 or h < 3:
+        rec["error"] = "ImageTooSmall"
         print("seamcheck: %s is %dx%d; it must be at least 3x3 to compare "
               "edges with neighbours" % (esc(a.image), w, h), file=sys.stderr)
         return 2
@@ -569,6 +616,7 @@ def main(argv=None):
         try:
             half_offset(im).save(a.preview, format="PNG")
         except OSError as e:
+            rec["error"] = type(e).__name__
             print("seamcheck: cannot write %s: %s" % (esc(a.preview), esc(e)), file=sys.stderr)
             return 2
     if a.fix is not None:
@@ -576,6 +624,7 @@ def main(argv=None):
             fixed = make_tileable(im)
             fixed.save(a.fix, format="PNG")
         except OSError as e:
+            rec["error"] = type(e).__name__
             print("seamcheck: cannot write %s: %s" % (esc(a.fix), esc(e)), file=sys.stderr)
             return 2
         note = centre_note(fixed, a.ratio, a.lenient)
@@ -589,6 +638,8 @@ def main(argv=None):
                   "not checked" % esc(a.image), file=sys.stderr)
     ok = True
     bad_axes = set()
+    edges = []
+    buf = []  # stdout lines, printed only if no edge overflows
     jobs = [(im, axis, name, False) for axis, name in
             (("x", "left/right"), ("y", "top/bottom"))]
     if alpha_im is not None and a.alpha:
@@ -597,6 +648,7 @@ def main(argv=None):
     for img, axis, name, is_alpha in jobs:
         seam, mx, interior = axis_report(img, axis)
         if a.exact:
+            edges.append({"limit": None, "reference": None})
             good = mx == 0
             note = "edges identical" if good else "edges differ"
             if deep:
@@ -604,32 +656,46 @@ def main(argv=None):
         else:
             ref = step_mean(img, axis) if a.lenient else interior
             limit = max(a.ratio * ref, LOW_FLOOR)
+            if limit == float("inf"):
+                rec["error"] = "RatioOverflow"
+                print("seamcheck: error: --ratio too large for this image",
+                      file=sys.stderr)
+                return 2
             good = seam <= limit
+            edges.append({"limit": limit, "reference": ref})
             note = "limit %.2f" % limit
             if a.lenient:
                 note += " (lenient, nonzero interior mean %.2f)" % ref
-        if not a.quiet:
-            print("%s: seam mean %.2f max %d, interior mean %.2f, %s -> %s"
-                  % (name, seam, mx, interior, note, "ok" if good else "SEAM"))
+        edges[-1].update(name=name, seam_mean=seam, seam_max=mx,
+                         interior_mean=interior, ok=good)
+        if text:
+            buf.append("%s: seam mean %.2f max %d, interior mean %.2f, %s -> %s"
+                       % (name, seam, mx, interior, note, "ok" if good else "SEAM"))
         if a.explain:
             for line in explain_lines(name, good, seam, mx, interior,
                                       a.exact, a.lenient, is_alpha):
-                print("  " + line)
+                buf.append("  " + line)
             if (not good and not is_alpha and alpha_im is not None
                     and alpha_im.size == img.size):
                 share = hidden_colour_share(img, alpha_im, axis)
                 if share is not None and share >= HINT_SHARE:
-                    print("  " + HINT)
+                    buf.append("  " + HINT)
         ok = ok and good
         if not good:
             bad_axes.add(axis)
+    for line in buf:
+        print(line)
     if a.annotate is not None:
         try:
             annotated(im, bad_axes, a.exact).save(a.annotate, format="PNG")
         except (OSError, MemoryError) as e:
+            rec["error"] = type(e).__name__
             print("seamcheck: cannot write %s: %s" % (esc(a.annotate), esc(e or 'out of memory')), file=sys.stderr)
             return 2
-    print("TILES" if ok else "DOES NOT TILE")
+    rec["edges"] = edges
+    rec["verdict"] = "TILES" if ok else "DOES NOT TILE"
+    if not js:
+        print(rec["verdict"])
     return 0 if ok else 1
 
 
