@@ -88,7 +88,10 @@ def load(path):
                 category=UserWarning)
             return _load(path)
     except (OSError, ValueError, Image.DecompressionBombError) as e:
-        print("seamcheck: cannot read %s: %s" % (esc(path), esc(e)), file=sys.stderr)
+        hint = ""
+        if isinstance(e, Image.UnidentifiedImageError):
+            hint = " (the file may be empty or not an image)"
+        print("seamcheck: cannot read %s: %s%s" % (esc(path), esc(e), hint), file=sys.stderr)
         return None
 
 
@@ -97,7 +100,9 @@ def _load(path):
     try:
         if im.mode in ("I", "I;16", "I;16L", "I;16B", "I;16N", "F"):
             print("seamcheck: %s has more than 8 bits per channel, "
-                  "which is not supported" % esc(path), file=sys.stderr)
+                  "which is not supported; convert it to 8 bits per channel "
+                  "first, for example by exporting it from an image editor"
+                  % esc(path), file=sys.stderr)
             im.close()
             return None
         if im.mode == "RGB":
@@ -552,7 +557,8 @@ def main(argv=None):
         return 2
     w, h = im.size
     if w < 3 or h < 3:
-        print("seamcheck: image must be at least 3x3", file=sys.stderr)
+        print("seamcheck: %s is %dx%d; it must be at least 3x3 to compare "
+              "edges with neighbours" % (esc(a.image), w, h), file=sys.stderr)
         return 2
     deep = png_16bit(a.image)
     if deep and not a.quiet:
