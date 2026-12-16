@@ -70,4 +70,4 @@ Use the default check unless your tiles come from a tool that repeats the edge p
 
 ## Next
 
-To see where a seam is, add `--annotate annotated.png`. To try a quick repair, see [fix-a-bad-seam.md](fix-a-bad-seam.md). To read a report on a harder texture, see [reading-a-report.md](reading-a-report.md).
+To see where a seam is, add `--annotate annotated.png`. To read a report on a harder texture, see [reading-a-report.md](reading-a-report.md).
