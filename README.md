@@ -177,6 +177,8 @@ The hook checks each staged PNG and fails the commit if any has a seam (exit 1) 
 
 How-to: [Check whether a texture tiles seamlessly](docs/check-texture-tiles.md).
 
+New here? [The first ten minutes](docs/first-ten-minutes.md) is a short hands-on walkthrough with two generated images.
+
 ## Exit codes
 
 | Tool | 0 | 1 | 2 |
