@@ -47,7 +47,7 @@ Options:
 - `--format json` (default `text`, which is the output above, unchanged) print one JSON document instead of the text lines: see "JSON output" below. Works with `--ratio`, `--exact`, `--lenient`, `--alpha`, `--fix`, `--preview` and `--annotate`; refused with exit 2 and a message with `--quiet`, `--explain` and `--set`. Exit codes are the same as in text mode.
 - `--annotate OUT.png` write the image tiled 2x2 as a PNG, with a red line over the two pixel lines either side of each join whose axis the check reports as a seam, and below and to the right a strip per axis whose bar lengths show the step between each line and the next (relative to the largest step on that axis; the seam's own bar is red). With `--exact` the positions where the two wrap-around edge pixels differ are marked in blue. It shows where, not whether: the verdict printed and the exit code are unchanged, and without the flag nothing changes. OUT.png must not be the input file, `--fix` or `--preview` file (exit 2). The output is 2 x width + 24 by 2 x height + 24 pixels (the 2x2 tiling plus a 24 pixel strip below and to the right): a 50x30 image gave 124x84, a 200x7 image gave 424x38, and the 128x128 fixture gives 280x280. The folder tool and the GitHub Action take it differently, see below.
 
-- Note for `@v0.3.0` users: `--explain`, `--alpha`, the hint above and `--set` (below) are on main only, not in the v0.3.0 release; the pinned `@v0.3.0` action and hook do not have them yet.
+- Note for `@v0.3.0` users: `--explain`, `--alpha`, the hint above and `--set` (below) are on main only, not in the v0.3.0 release; the pinned `@v0.3.0` action and hook do not have them yet. `--format json` is on this branch only, not in v0.3.0, so the pinned action does not support it.
 - `--set MAP [MAP ...]` check several maps of one texture (base colour, roughness, height, ...) in one call: `python3 seamcheck.py --set A.png B.png C.png`. Each file gets exactly the ordinary single-image check; the output is one line per map (`NAME: tiles|does not tile (left/right ok, top/bottom SEAM)`), a note on whether all maps have the same size (a different size is only reported, it does not change the verdict), the line `first map that breaks the tile: NAME` if any, then `SET TILES` or `SET DOES NOT TILE` (exit 0 / 1; 2 if a file cannot be read). Takes `--ratio`, `--exact`, `--lenient` and `--quiet` only; other options are refused (exit 2). Without `--set`, output and exit codes are unchanged; only the usage/help text differs, because it now lists `--set`. Limits: it is a loop, not a new measurement; every map is compared as colour (RGB), so a normal map is not treated as vectors, which may flag or pass it wrongly; there is no check that the maps belong together. Checked only on small synthetic images, not on real texture sets. File names and error text printed by `seamcheck.py`, `seamcheck_hook.py` (the `== NAME` heading) and `tools/check_folder.py` (its error lines on stderr; per-file result lines there already show control characters as `?`) (the `--set` lines, the `cannot read` and `cannot write` messages, and usage errors that quote an argument) are escaped: control characters and non-ASCII show as `\xNN`, `\uNNNN` or `\UNNNNNNNN`, so a crafted name cannot fake a result line or drive a terminal; printable ASCII, including the backslash, is unchanged.
 
   Options go after the maps, not before them (`--set --exact A.png B.png` is a usage error, exit 2):
@@ -68,6 +68,7 @@ Each row was run on `fixtures/bad.png` (a deliberately bad 128x128 tile) or `fix
 | A 2x2 view of the tile | `--annotate out.png` as above | the same 2x2 image; there is no 2x2 option without the red lines |
 | Also catch a faint seam | `python3 seamcheck.py tile.png --ratio 1.25` | on `fixtures/good.png`, `left/right: seam mean 2.04 max 5, interior mean 1.32, limit 2.00 -> SEAM` (the default said `ok`, limit 2.64) |
 | Strict: first and last column and row identical | `python3 seamcheck.py tile.png --exact` | `left/right: seam mean 2.04 max 5, interior mean 1.32, edges differ -> SEAM` on `fixtures/good.png` |
+| Machine-readable result | `python3 seamcheck.py tile.png --format json` | a JSON array with the verdict and per-edge numbers (exit codes unchanged) |
 
 Notes: `--ratio 1.25` only helped on the fixture because the limit there (2.64) was above the floor of 2.0; the limit never goes below 2.0 (see Options), so on a very smooth tile a lower ratio changes nothing. `--exact` fails tiles that tile well but whose edge columns are not identical, such as `fixtures/good.png`; use it for loomwork tiles. Only the fixtures above were run; `--preview` and `--annotate` output was looked at on `fixtures/bad.png` only. `--annotate`, `--preview` and `--fix` overwrite OUT.png if it exists.
 
@@ -89,7 +90,15 @@ Notes: `--ratio 1.25` only helped on the fixture because the limit there (2.64) 
             "seam_max": 254,
             "seam_mean": 84.66666666666667
           },
-          ... (top/bottom, same numbers)
+          {
+            "interior_mean": 0.6666666666666666,
+            "limit": 2.0,
+            "name": "top/bottom",
+            "ok": false,
+            "reference": 0.6666666666666666,
+            "seam_max": 254,
+            "seam_mean": 84.66666666666667
+          }
         ],
         "flags": {"alpha": false, "exact": false, "lenient": false, "ratio": 3.0},
         "path": "fixtures/bad.png",
@@ -97,7 +106,7 @@ Notes: `--ratio 1.25` only helped on the fixture because the limit there (2.64) 
       }
     ]
 
-(Shortened here; the real output lists each key on its own line.)
+Read standard output only: notes and errors (including the `--fix` note) go to standard error, so do not merge the two streams before parsing.
 
 Values of `error`: a real exception class name, usually `UnidentifiedImageError`, `FileNotFoundError`, `PermissionError`, `IsADirectoryError`, `DecompressionBombError` or `ValueError`, when the file cannot be opened or decoded, or when an output file cannot be written; plus these fixed names:
 

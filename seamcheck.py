@@ -501,6 +501,7 @@ def main(argv=None):
             return 2
         return set_main(sys.argv[1:] if argv is None else list(argv))
     p = _Parser(description=__doc__, allow_abbrev=False,
+                usage="seamcheck.py [options] image | --set MAP [MAP ...]",
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("image")
     p.add_argument("--format", choices=("text", "json"), default="text",

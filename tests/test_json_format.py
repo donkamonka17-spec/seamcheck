@@ -24,6 +24,11 @@ FIXTURES = ("good.png", "bad.png")
 
 
 class JsonFormat(unittest.TestCase):
+    def test_usage_text_shows_set_alternative(self):
+        rc, out, err = run()
+        self.assertEqual(rc, 2)
+        self.assertIn("image | --set MAP [MAP ...]", err)
+
     def test_loads_and_shape(self):
         rc, out, err = run(fx("good.png"), "--format", "json")
         doc = json.loads(out)
