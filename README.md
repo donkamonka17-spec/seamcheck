@@ -265,6 +265,13 @@ Limits, measured on one Linux machine with Python 3.14 and Pillow 12.1: `--annot
 
 A tile made of flat, hard-edged cells whose count wraps evenly, or a checkerboard that does tile, can still get `DOES NOT TILE` from the default check and from `--exact`. `--lenient` said `TILES` on three synthetic examples, but it also said `SEAM` on one real checkerboard colour map, so judge such tiles by eye: look at the half-shifted `--preview` output, or tile the image 2x2 yourself. Three synthetic tiles and one real texture, so read it as rough.
 
+### A measured recipe for `--ratio` and `--lenient`
+
+From a small synthetic test only: 120 generated images (60 that tile, 60 with a seam added) of 10 generator kinds, not real photos.
+
+- Soft-edged textures (36 seamed, 36 good): the default caught 24 of 36 seams, `--ratio 1.7` caught 26 and `--ratio 1.5` caught 27, with 0 of 36 good tiles flagged in all three. The earlier corpus had a good tile at ratio 1.54, so 1.5 can raise false alarms; 1.7 is the safer step.
+- Hard-edged textures (bricks, checker, plaid, weave; 24 good, 24 seamed): at the default setting every good tile was flagged (in this test every pattern starts on an edge, which makes it a worst case; the paragraph above reports lower rates with random offsets), so a flagged tile may really tile. `--lenient` cleared 21 of the 24 good ones but also passed 21 of the 24 seamed ones, so confirm with `--preview`.
+
 ## Shell completion
 
 For bash, add `source completions/seamcheck.bash` (path relative to the clone, or use its full path) to your `.bashrc`.
